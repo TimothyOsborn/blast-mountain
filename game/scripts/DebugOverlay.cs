@@ -85,7 +85,7 @@ public partial class DebugOverlay : Control
         var sb = new StringBuilder();
         sb.AppendLine($"REDLINE APEX  M0 Piton prototype   {status}");
         sb.AppendLine($"FPS {Engine.GetFramesPerSecond(),3:0}  sim {World.SimHz} Hz  tick {w.Tick}  view 640x360 x{scale}");
-        sb.AppendLine($"State {p.State,-9} {(p.Grounded ? "GROUND" : "AIR   ")}  facing {(p.Facing > 0 ? "->" : "<-")}  wall {p.WallDir,2}");
+        sb.AppendLine($"State {p.State,-9} {(p.Grounded ? p.OnSlope ? "SLOPE " : "GROUND" : "AIR   ")}  facing {(p.Facing > 0 ? "->" : "<-")}  wall {p.WallDir,2}");
         sb.AppendLine($"Pos {p.X / (double)Fx.One,7:0.00},{p.Y / (double)Fx.One,7:0.00} px  vel {p.Vx / (double)Fx.One,5:0.00},{p.Vy / (double)Fx.One,5:0.00} px/f");
         sb.AppendLine($"HP {p.Hp}/{w.Tuning.MaxHp}  deaths {p.Deaths}  hits {p.HitsTaken}  kills {w.EnemiesKilled}  invuln {p.Invuln}");
         var heat = w.Arsenal.Heat;

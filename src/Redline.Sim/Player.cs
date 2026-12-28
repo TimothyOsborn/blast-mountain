@@ -12,10 +12,18 @@ public sealed class Player
 {
     public const int WidthPx = 14, HeightPx = 28;
     public const int HurtWidthPx = 12, HurtHeightPx = 24;
+    /// <summary>
+    /// On a slope the box's uphill corner dips into the ground beside the feet: half the box width on 45 degrees, plus
+    /// one tick of dash speed because the side sweep runs before the feet are lifted. Side collisions ignore this strip
+    /// at the bottom of the box while on a slope.
+    /// </summary>
+    public const int SlopeSideIgnorePx = 12;
 
     public int X, Y, Vx, Vy;
     public int Facing = 1;
     public bool Grounded;
+    /// <summary>Standing on a slope tile (the feet, not the box, carry Piton).</summary>
+    public bool OnSlope;
     public int Coyote, JumpBuffer, DashBuffer;
     public bool Dashing, DashMomentum, JumpRising;
     public int DashTimer;
@@ -41,7 +49,7 @@ public sealed class Player
     public void Spawn(FxVec feet, Tuning t)
     {
         X = feet.X; Y = feet.Y; Vx = Vy = 0;
-        Facing = 1; Grounded = false;
+        Facing = 1; Grounded = OnSlope = false;
         Coyote = JumpBuffer = DashBuffer = 0;
         Dashing = DashMomentum = JumpRising = false;
         DashTimer = WallDir = WallStick = KickTimer = KickDir = 0;
@@ -189,7 +197,20 @@ public sealed class Player
             }
         }
 
-        if (TileCollision.MoveX(level, ref box, Vx))
+        bool wasOnSlope = Grounded && OnSlope;
+        bool wallHit;
+        if (wasOnSlope)
+        {
+            int ignore = Fx.Px(SlopeSideIgnorePx);
+            var upper = box with { H = box.H - ignore };
+            wallHit = TileCollision.MoveX(level, ref upper, Vx);
+            box = box with { X = upper.X };
+        }
+        else
+        {
+            wallHit = TileCollision.MoveX(level, ref box, Vx);
+        }
+        if (wallHit)
         {
             Vx = 0;
             Dashing = false;
@@ -201,7 +222,23 @@ public sealed class Player
         }
         X = box.X + box.W / 2;
         Y = box.Bottom;
-        Grounded = Vy >= 0 && TileCollision.OnGround(level, box);
+
+        // Slopes: the feet stand on the surface; walking keeps them on it going down and steps onto the flat at the top.
+        OnSlope = false;
+        bool footed = false;
+        if (Vy >= 0)
+        {
+            int reach = wasGrounded ? Math.Abs(Vx) + Fx.Px(1) : 0;
+            if (TileCollision.FeetFloor(level, X, Y, reach, wasOnSlope, out int floorY, out bool slope))
+            {
+                Y = floorY;
+                box = Box;
+                Vy = 0;
+                OnSlope = slope;
+                footed = true;
+            }
+        }
+        Grounded = Vy >= 0 && (footed || TileCollision.OnGround(level, box));
 
         if (Grounded && !wasGrounded)
         {
@@ -299,7 +336,7 @@ public sealed class Player
 
     public void AddTo(ref StateHasher h)
     {
-        h.Add(X); h.Add(Y); h.Add(Vx); h.Add(Vy); h.Add(Facing); h.Add(Grounded);
+        h.Add(X); h.Add(Y); h.Add(Vx); h.Add(Vy); h.Add(Facing); h.Add(Grounded); h.Add(OnSlope);
         h.Add(Coyote); h.Add(JumpBuffer); h.Add(DashBuffer);
         h.Add(Dashing); h.Add(DashMomentum); h.Add(JumpRising); h.Add(DashTimer);
         h.Add(WallDir); h.Add(WallStick); h.Add(KickTimer); h.Add(KickDir);

@@ -19,7 +19,7 @@ namespace Redline.Game;
 ///   --play-replay FILES    start by playing replays (comma-separated plays them in order)
 ///   --loop-replay          restart the playlist when it ends
 ///   --quit-after-playlist  quit once the playlist has finished (for Movie Maker captures)
-///   --room N               start live play in gym room N (0 start, 1 wall shaft, 2 combat, 3 boss gate)
+///   --room N               start live play in gym room N (0 start, 1 wall shaft, 2 combat, 3 boss gate, 4 slopes)
 ///   --replay-dir DIR       where F6 saves replays (default user://replays)
 ///   --tuning FILE          load tuning overrides (Key=Value lines)
 ///   --default-tuning       ignore saved user tuning
@@ -38,6 +38,7 @@ public partial class Main : Node
         ("WALL SHAFT", FxVec.FromPx(1040, 672)),
         ("COMBAT", FxVec.FromPx(1600, 304)),
         ("BOSS GATE", FxVec.FromPx(2480, 304)),
+        ("SLOPES", FxVec.FromPx(1840, 672)),
     };
 
     private Tuning _baseTuning = new();

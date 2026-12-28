@@ -38,7 +38,7 @@ public static class PixelArt
     public static readonly Color EnemyShotDark = new("a3134a");
     public static readonly Color SpikeRed = new("e8344a");
     public static readonly Color SpikeTip = new("ffe8ea");
-    public static readonly Color TelegraphFlash = new("fff4c0");
+    public static readonly Color TelegraphFlash = new("ffd23a");
     public static readonly Color HitFlash = new("ffffff");
 
     public enum Pose { Idle0, Idle1, Run0, Run1, Run2, Run3, Jump, Fall, Dash, WallSlide, WallKick, Hurt }
@@ -77,6 +77,7 @@ public static class PixelArt
     public static Sprite Pellet = null!, Heavy = null!, VentBlast = null!, Bullet = null!, Bomb = null!, Scrap = null!, Shockwave = null!;
     public static ImageTexture Overclock = null!, CoolantCan = null!;
     private static Image _rock = null!, _rockTop = null!, _girder = null!, _spike = null!;
+    private static readonly Dictionary<Tile, Image> _slopes = new();
     public static ImageTexture BelayOff = null!, BelayOn = null!;
     public static ImageTexture Backdrop = null!, FarRidge = null!, NearRidge = null!;
     private static bool _built;
@@ -108,6 +109,7 @@ public static class PixelArt
         _rockTop = DrawRock(true);
         _girder = DrawGirder();
         _spike = DrawSpike();
+        for (var t = Tile.SlopeUp; t <= Tile.GentleDownLow; t++) _slopes[t] = DrawSlope(t);
         BelayOff = Tex(DrawBelay(false));
         BelayOn = Tex(DrawBelay(true));
         Backdrop = Tex(DrawBackdrop());
@@ -172,6 +174,19 @@ public static class PixelArt
         return img;
     }
 
+    /// <summary>Blends every body pixel toward a colour, keeping the shading (telegraphs read as "lit up", not as a hit).</summary>
+    private static Image Tint(Image src, Color c, float amount)
+    {
+        var img = (Image)src.Duplicate();
+        for (int y = 0; y < img.GetHeight(); y++)
+            for (int x = 0; x < img.GetWidth(); x++)
+            {
+                var p = img.GetPixel(x, y);
+                if (p.A > 0.5f && p != Outline) img.SetPixel(x, y, p.Lerp(c, amount));
+            }
+        return img;
+    }
+
     private static ImageTexture Tex(Image img) => ImageTexture.CreateFromImage(img);
 
     private static Image Mirror(Image src)
@@ -184,7 +199,7 @@ public static class PixelArt
     private static Sprite MakeSprite(Image img, bool outline = true)
     {
         if (outline) AddOutline(img);
-        var flash = Recolor(img, TelegraphFlash);
+        var flash = Tint(img, TelegraphFlash, 0.6f);
         var hit = Recolor(img, HitFlash);
         return new Sprite
         {
@@ -454,6 +469,22 @@ public static class PixelArt
         return img;
     }
 
+    /// <summary>Rock below the slope's surface line, with the same top band as a flat ledge; clear above it.</summary>
+    private static Image DrawSlope(Tile t)
+    {
+        var img = New(16, 16);
+        for (int x = 0; x < 16; x++)
+        {
+            int surface = Tiles.SlopeDepth(t, x * Fx.One + Fx.One / 2) / Fx.One;
+            for (int y = surface; y < 16; y++)
+            {
+                int d = y - surface;
+                img.SetPixel(x, y, d < 2 ? new Color("6b5a4a") : d == 2 ? new Color("4a4038") : _rock.GetPixel(x, y));
+            }
+        }
+        return img;
+    }
+
     private static Image DrawGirder()
     {
         var img = New(16, 16);
@@ -543,9 +574,11 @@ public static class PixelArt
             {
                 var src = level.At(tx, ty) switch
                 {
-                    Tile.Solid => ty > 0 && level.At(tx, ty - 1) != Tile.Solid ? _rockTop : _rock,
+                    Tile.Solid => ty > 0 && level.At(tx, ty - 1) is var above && above != Tile.Solid && !Tiles.IsSlope(above)
+                        ? _rockTop : _rock,
                     Tile.OneWay => _girder,
                     Tile.Spike => _spike,
+                    var t when Tiles.IsSlope(t) => _slopes[t],
                     _ => null,
                 };
                 if (src != null) img.BlendRect(src, rect, new Vector2I(tx * tp, ty * tp));

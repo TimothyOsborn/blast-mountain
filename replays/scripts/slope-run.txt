@@ -1,0 +1,14 @@
+# Slope strip in the fall-back room: up the 45 degree hill, down the 22.5 degree side, through the V valley and over
+# the small 22.5 degree hill, then back left with chained dashes, a jump off the slope, and back up to stand on it.
+start 1728 672
+0    R
+340  L
+350  LX     # dash back over the small hill and the valley...
+381  L
+382  LX     # ...and up the gentle side of the big hill
+413  L
+485  LJ     # jump off the 45 degree side
+500  L
+530  R      # walk back up...
+572  -      # ...and stop on the 45 degree side
+end 620
