@@ -248,8 +248,9 @@ public partial class WorldView : Node2D
 
     private void DrawEnemy(Enemy en, long tick)
     {
-        bool flash = en.Telegraphing && tick / 3 % 2 == 0;
-        bool hit = en.HitFlash > 0 && en.HitFlash % 2 == 1;
+        // A telegraph always wins over the hit flash: "about to attack" is the information that must never be hidden.
+        bool flash = en.Telegraphing && tick / 4 % 2 == 0;
+        bool hit = !flash && en.HitFlash > 3;
         int ex = en.X >> Fx.Shift, ey = en.Y >> Fx.Shift;
         PixelArt.Sprite spr;
         Vector2 pos;
@@ -278,7 +279,6 @@ public partial class WorldView : Node2D
                     Sim.Boss.Stunned => 4,
                     _ => 0,
                 }];
-                hit |= b.HitInvulnerable && b.Invuln % 4 >= 2;
                 pos = new Vector2(ex - 28, ey - 22);
                 if (b.State == Sim.Boss.Dormant) flash = false;
                 break;
