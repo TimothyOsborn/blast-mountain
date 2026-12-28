@@ -1005,7 +1005,7 @@ input 148 0
 expect boss_defeats 1
 expect boss_hp 0
 expect deaths 0
-expect hash 5f486ac9c5334fe2
+expect hash 0d2d6195fcee3902
 expect hits_taken 1
 expect hp 5
 expect kills 0

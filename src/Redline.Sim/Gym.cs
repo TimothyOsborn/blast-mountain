@@ -9,7 +9,8 @@ namespace Redline.Sim;
 /// Room 0 teaches run, short and full jumps, the run-jump and dash-jump gaps (spike pits) and one-way platforms.
 /// Room 1 is a wall-jump shaft from the floor up to the combat floor. Room 2 has a walker, a turret and a sine flyer
 /// over a pit; falling in drops you to room 4, which leads back to the bottom of the shaft (a fall costs height).
-/// Room 3 is the test boss arena, with a belay just outside its door.
+/// Room 3 is the test boss arena, with a belay just outside its door. Room 4 also has a strip of 45 and 22.5 degree
+/// slopes.
 /// </summary>
 public static class Gym
 {
@@ -78,7 +79,23 @@ public static class Gym
         l.Fill(100, 23, 157, 38, Tile.Empty);
         l.Fill(143, 19, 146, 22, Tile.Empty);
         l.Fill(112, 36, 116, 36, Tile.OneWay);
-        l.Signs.Add((128 * T, 37 * T, "FELL? CLIMB BACK"));
+        l.Signs.Add((102 * T, 37 * T, "FELL? CLIMB BACK"));
+        // Slope test strip on the floor (row 42): a 45 degree hill, a plateau, a 22.5 degree way down, a V valley.
+        l.Set(118, 41, Tile.SlopeUp);
+        l.Set(119, 40, Tile.SlopeUp);
+        l.Fill(119, 41, 125, 41, S);
+        l.Fill(120, 40, 123, 40, S);
+        l.Set(124, 40, Tile.GentleDownHigh);
+        l.Set(125, 40, Tile.GentleDownLow);
+        l.Set(126, 41, Tile.GentleDownHigh);
+        l.Set(127, 41, Tile.GentleDownLow);
+        l.Set(130, 42, Tile.SlopeDown);
+        l.Set(131, 42, Tile.SlopeUp);
+        l.Set(134, 41, Tile.GentleUpLow);
+        l.Set(135, 41, Tile.GentleUpHigh);
+        l.Fill(136, 41, 137, 41, S);
+        l.Set(138, 41, Tile.SlopeDown);
+        l.Signs.Add((118 * T, 37 * T, "SLOPES"));
 
         l.Spawns.Add(new Spawn(SpawnKind.Belay, 4 * T, 42 * T));
         l.Start = FxVec.FromPx(6 * T, 42 * T);

@@ -12,6 +12,46 @@ public enum Tile : byte
     OneWay = 2,
     /// <summary>Instant-kill hazard. Not solid; its hazard box is the lower 10 px of the tile.</summary>
     Spike = 3,
+
+    // Slopes are floors only: the collision box passes through them and Piton's feet stand on the surface.
+    // Back them with solid tiles. "Up" means the floor rises to the right.
+    /// <summary>45 degrees, rising to the right: one tile across, one tile up.</summary>
+    SlopeUp = 4,
+    /// <summary>45 degrees, rising to the left.</summary>
+    SlopeDown = 5,
+    /// <summary>Lower half of a 22.5 degree slope rising to the right (two tiles across, one up).</summary>
+    GentleUpLow = 6,
+    /// <summary>Upper half of a 22.5 degree slope rising to the right.</summary>
+    GentleUpHigh = 7,
+    /// <summary>Upper half of a 22.5 degree slope rising to the left.</summary>
+    GentleDownHigh = 8,
+    /// <summary>Lower half of a 22.5 degree slope rising to the left.</summary>
+    GentleDownLow = 9,
+}
+
+public static class Tiles
+{
+    public static bool IsSlope(Tile t) => t >= Tile.SlopeUp && t <= Tile.GentleDownLow;
+
+    /// <summary>
+    /// Depth of a slope's surface below the tile's top edge, in subpixels, at <paramref name="localX"/> subpixels
+    /// from the tile's left edge (0 to <see cref="Fx.Tile"/> - 1). Adjacent slope tiles meet exactly.
+    /// </summary>
+    public static int SlopeDepth(Tile t, int localX)
+    {
+        const int T = Fx.Tile, H = Fx.Tile / 2;
+        var (from, to) = t switch
+        {
+            Tile.SlopeUp => (T, 0),
+            Tile.SlopeDown => (0, T),
+            Tile.GentleUpLow => (T, H),
+            Tile.GentleUpHigh => (H, 0),
+            Tile.GentleDownHigh => (0, H),
+            Tile.GentleDownLow => (H, T),
+            _ => (0, 0),
+        };
+        return from + (to - from) * localX / T;
+    }
 }
 
 /// <summary>A camera room in tile coordinates. The camera locks to the room the player stands in.</summary>
@@ -84,14 +124,20 @@ public sealed class Level
         _ => throw new ArgumentException($"Unknown level '{id}'."),
     };
 
-    /// <summary>ASCII dump for the CLI: # solid, = one-way, ^ spike.</summary>
+    /// <summary>ASCII dump for the CLI: # solid, = one-way, ^ spike, / and \ steep slopes, ' and ` gentle slopes.</summary>
     public string ToAscii()
     {
         var sb = new StringBuilder();
         for (int y = 0; y < Height; y++)
         {
             for (int x = 0; x < Width; x++)
-                sb.Append(At(x, y) switch { Tile.Solid => '#', Tile.OneWay => '=', Tile.Spike => '^', _ => '.' });
+                sb.Append(At(x, y) switch
+                {
+                    Tile.Solid => '#', Tile.OneWay => '=', Tile.Spike => '^',
+                    Tile.SlopeUp => '/', Tile.SlopeDown => '\\',
+                    Tile.GentleUpLow or Tile.GentleUpHigh => '\'', Tile.GentleDownHigh or Tile.GentleDownLow => '`',
+                    _ => '.',
+                });
             sb.Append('\n');
         }
         return sb.ToString();
