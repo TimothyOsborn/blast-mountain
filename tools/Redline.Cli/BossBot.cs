@@ -75,7 +75,13 @@ public sealed class BossBot
         if (move != 0) b |= move > 0 ? Buttons.Right : Buttons.Left;
         else if (p.Facing != toBoss && boss.State != Boss.Ram) b |= toBoss > 0 ? Buttons.Right : Buttons.Left;
 
-        if (_tick % 2 == 0 && boss.Vulnerable) b |= Buttons.Shoot;
+        var heat = w.Arsenal.Heat;
+        if (!heat.Locked && boss.Vulnerable)
+        {
+            if (heat.InPerfectWindow(w.Tuning)) b |= Buttons.Vent;
+            else if (heat.WouldOverheat(w.Tuning)) b |= Buttons.Vent;
+            else if (_tick % 2 == 0) b |= Buttons.Shoot;
+        }
         return new InputFrame(b);
     }
 }

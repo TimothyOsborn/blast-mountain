@@ -270,6 +270,7 @@ public sealed class Player
         Hp -= damage;
         HitsTaken++;
         w.Events |= SimEvents.PlayerHurt;
+        w.OnPlayerHit();
         if (Hp <= 0)
         {
             Hp = 0;
@@ -285,6 +286,26 @@ public sealed class Player
         if (Vy < 0) Vy = 0;
         UpdateState();
         return true;
+    }
+
+    /// <summary>
+    /// Red-band recoil: a fixed displacement of <see cref="Tuning.RecoilPx"/> opposite the shot.
+    /// On the ground that is the whole effect. In the air it also starts a short hop.
+    /// </summary>
+    public void ApplyRecoil(World w)
+    {
+        var t = w.Tuning;
+        int dist = Fx.Px(t.RecoilPx);
+        if (dist <= 0 && t.RecoilHopSpeed <= 0) return;
+        var box = Box;
+        if (dist > 0) TileCollision.MoveX(w.Level, ref box, -AimDir * dist);
+        X = box.X + box.W / 2;
+        if (!Grounded && t.RecoilHopSpeed > 0)
+        {
+            Vy = -t.RecoilHopSpeed;
+            JumpRising = false;
+            Grounded = false;
+        }
     }
 
     public void Die(World w)

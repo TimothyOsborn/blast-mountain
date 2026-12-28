@@ -1,4 +1,4 @@
-# Combat run: walker, turret and sine flyer cleared with the basic shot, then the pit and the boss-gate belay.
+# Combat run: walker, turret and sine flyer cleared with the heat blaster, then the pit and the boss-gate belay.
 start 1600 304
 0    R
 4    RS     # three shots for the walker
@@ -32,8 +32,8 @@ start 1600 304
 579  JS
 581  J
 600  R      # over the turret's plinth
-650  RJ
-690  R
-728  RJ     # jump the pit
-770  R      # and light the boss-gate belay
+700  RJ
+745  R
+762  RXJ    # dash-jump the pit
+800  R      # and light the boss-gate belay
 end 860

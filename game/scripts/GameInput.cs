@@ -16,6 +16,8 @@ public static class GameInput
     public const string Jump = "jump";
     public const string Dash = "dash";
     public const string Shoot = "shoot";
+    public const string Vent = "vent";
+    public const string Coolant = "coolant";
     public const string WeaponPrev = "weapon_prev";
     public const string WeaponNext = "weapon_next";
     public const string WeaponReset = "weapon_reset";
@@ -39,6 +41,8 @@ public static class GameInput
         Add(Jump, 0.5f, K(Key.Space), K(Key.K), B(JoyButton.A));
         Add(Dash, 0.5f, K(Key.Shift), K(Key.L), B(JoyButton.B), Axis(JoyAxis.TriggerRight, 1));
         Add(Shoot, 0.5f, K(Key.J), B(JoyButton.X));
+        Add(Vent, 0.5f, K(Key.U), B(JoyButton.Y));
+        Add(Coolant, 0.5f, K(Key.C), Axis(JoyAxis.TriggerLeft, 1));
         Add(WeaponPrev, 0.5f, K(Key.Q), B(JoyButton.LeftShoulder));
         Add(WeaponNext, 0.5f, K(Key.E), B(JoyButton.RightShoulder));
         Add(WeaponReset, 0.5f, K(Key.R));
@@ -61,6 +65,8 @@ public static class GameInput
         if (Input.IsActionPressed(Jump)) b |= Buttons.Jump;
         if (Input.IsActionPressed(Dash)) b |= Buttons.Dash;
         if (Input.IsActionPressed(Shoot)) b |= Buttons.Shoot;
+        if (Input.IsActionPressed(Vent)) b |= Buttons.Vent;
+        if (Input.IsActionPressed(Coolant)) b |= Buttons.Coolant;
         if (Input.IsActionPressed(WeaponPrev)) b |= Buttons.WeaponPrev;
         if (Input.IsActionPressed(WeaponNext)) b |= Buttons.WeaponNext;
         // GDD: reset to blaster = both weapon buttons together.

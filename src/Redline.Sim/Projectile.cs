@@ -3,7 +3,7 @@ namespace Redline.Sim;
 public enum Team { Player, Enemy }
 
 /// <summary>What a projectile looks like; the view picks a sprite from this. Behaviour lives in the fields.</summary>
-public enum ProjectileKind { Pellet, EnemyBullet, Bomb, Scrap, Shockwave }
+public enum ProjectileKind { Pellet, EnemyBullet, Bomb, Scrap, Shockwave, Heavy, VentBlast }
 
 /// <summary>A moving hitbox. (X, Y) is the centre in subpixels.</summary>
 public sealed class Projectile

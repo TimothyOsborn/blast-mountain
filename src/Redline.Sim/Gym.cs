@@ -64,8 +64,13 @@ public static class Gym
         l.Spawns.Add(new Spawn(SpawnKind.Walker, 112 * T, 19 * T, -1, 104 * T, 121 * T));
         l.Spawns.Add(new Spawn(SpawnKind.Turret, 138 * T + 8, 18 * T, -1));
         l.Spawns.Add(new Spawn(SpawnKind.Flyer, 141 * T, 15 * T, 1, 139 * T, 151 * T));
+        l.Spawns.Add(new Spawn(SpawnKind.Overclock, 106 * T, 19 * T));
+        l.Spawns.Add(new Spawn(SpawnKind.Coolant, 132 * T, 19 * T));
         l.Spawns.Add(new Spawn(SpawnKind.Belay, 155 * T, 19 * T));
+        l.Signs.Add((104 * T, 14 * T, "OVERCLOCK"));
+        l.Signs.Add((130 * T, 14 * T, "COOLANT: C"));
         l.Signs.Add((150 * T, 15 * T, "BOSS GATE"));
+        l.Signs.Add((148 * T, 12 * T, "VENT: U"));
 
         // Room 3: boss arena (x 160-199, y 0-22).
         l.Rooms.Add(new Room("Boss arena", 160, 0, 40, 23));

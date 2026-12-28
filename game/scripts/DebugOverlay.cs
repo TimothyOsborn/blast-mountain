@@ -43,7 +43,7 @@ public partial class DebugOverlay : Control
         _help = new Label
         {
             MouseFilter = MouseFilterEnum.Ignore,
-            Text = "Arrows/WASD move  Space/K jump  Shift/L dash  J shoot  Q/E weapon  |  F1 tuning  F2 overlay  F3 hitboxes  F5 restart  F9 next room  F6 save replay  F7 play replay",
+            Text = "Arrows/WASD move  Space/K jump  Shift/L dash  J shoot  U vent  C coolant  Q/E weapon  |  F1 tuning  F2 overlay  F3 hitboxes  F5 restart  F9 next room  F6 save replay  F7 play replay",
         };
         _help.AddThemeFontSizeOverride("font_size", 13);
         _help.AddThemeColorOverride("font_color", new Color(1, 1, 1, 0.7f));
@@ -88,7 +88,9 @@ public partial class DebugOverlay : Control
         sb.AppendLine($"State {p.State,-9} {(p.Grounded ? p.OnSlope ? "SLOPE " : "GROUND" : "AIR   ")}  facing {(p.Facing > 0 ? "->" : "<-")}  wall {p.WallDir,2}");
         sb.AppendLine($"Pos {p.X / (double)Fx.One,7:0.00},{p.Y / (double)Fx.One,7:0.00} px  vel {p.Vx / (double)Fx.One,5:0.00},{p.Vy / (double)Fx.One,5:0.00} px/f");
         sb.AppendLine($"HP {p.Hp}/{w.Tuning.MaxHp}  deaths {p.Deaths}  hits {p.HitsTaken}  kills {w.EnemiesKilled}  invuln {p.Invuln}");
+        var heat = w.Arsenal.Heat;
         sb.AppendLine($"Room {w.Room} {room}  weapon {w.Arsenal.Current.Name}");
+        sb.AppendLine($"Heat {heat.Heat}/{w.Tuning.HeatMax}  {(heat.Locked ? "OVERHEAT" : heat.InPerfectWindow(w.Tuning) ? "VENT WINDOW" : heat.InRed(w.Tuning) ? "RED" : "cool")}  streak {heat.Streak}  overclock {heat.Overclock}  coolant {(heat.CoolantStored ? "yes" : "no")}");
         if (w.Boss is { } b)
             sb.AppendLine($"Boss {b.Name} hp {b.Hp}  state {b.State}  {(b.Telegraphing ? "TELEGRAPH" : "")}");
         sb.Append($"Input {Pad(input)}");
@@ -99,6 +101,6 @@ public partial class DebugOverlay : Control
     {
         string B(Buttons b, string on) => f.Has(b) ? on : new string('.', on.Length);
         return $"{B(Buttons.Left, "<")}{B(Buttons.Up, "^")}{B(Buttons.Down, "v")}{B(Buttons.Right, ">")} " +
-               $"{B(Buttons.Jump, "JUMP")} {B(Buttons.Dash, "DASH")} {B(Buttons.Shoot, "SHOOT")} {B(Buttons.WeaponPrev, "Q")}{B(Buttons.WeaponNext, "E")}";
+               $"{B(Buttons.Jump, "JUMP")} {B(Buttons.Dash, "DASH")} {B(Buttons.Shoot, "SHOOT")} {B(Buttons.Vent, "VENT")} {B(Buttons.Coolant, "COOL")} {B(Buttons.WeaponPrev, "Q")}{B(Buttons.WeaponNext, "E")}";
     }
 }

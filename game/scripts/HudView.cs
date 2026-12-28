@@ -37,6 +37,8 @@ public partial class HudView : Node2D
         Key(Buttons.Jump, "JUMP");
         Key(Buttons.Dash, "DASH");
         Key(Buttons.Shoot, "SHOOT");
+        Key(Buttons.Vent, "VENT");
+        Key(Buttons.Coolant, "COOL");
     }
 
     public void OnTick()
@@ -61,13 +63,32 @@ public partial class HudView : Node2D
         }
         PixelArt.DrawText(this, "HP", new Vector2I(x + 1, 18), PixelArt.OrangeLight);
 
-        string weapon = w.Arsenal.Current.Id == 1 ? "BASIC" : w.Arsenal.Current.Name;
-        PixelArt.DrawText(this, weapon, new Vector2I(x - 2, bottom + 8), PixelArt.PlayerShot);
-        if (w.Arsenal.Current.Meter >= 0)
-        {
-            DrawRect(new Rect2(x - 2, bottom + 16, 34, 4), PixelArt.Outline);
-            DrawRect(new Rect2(x - 1, bottom + 17, w.Arsenal.Current.Meter * 32 / 256, 2), PixelArt.PlayerShot);
-        }
+        var heat = w.Arsenal.Heat;
+        var t = w.Tuning;
+        PixelArt.DrawText(this, "HEAT", new Vector2I(x - 2, bottom + 8), PixelArt.OrangeLight);
+        int gw = 8, gh = 48, gx = x, gy = bottom + 18;
+        DrawRect(new Rect2(gx - 2, gy - 2, gw + 4, gh + 4), PixelArt.Outline);
+        int redTop = gy + gh - t.RedBandStart * gh / t.HeatMax;
+        int perfectTop = gy + gh - t.PerfectVentStart * gh / t.HeatMax;
+        DrawRect(new Rect2(gx, redTop, gw, gy + gh - redTop), new Color("5a1810"));
+        bool perfect = heat.InPerfectWindow(t);
+        if (perfect && w.Tick / 4 % 2 == 0)
+            DrawRect(new Rect2(gx - 1, perfectTop, gw + 2, gy + gh - perfectTop), PixelArt.Hazard);
+        int fill = t.HeatMax <= 0 ? 0 : heat.Heat * gh / t.HeatMax;
+        var fillColor = heat.Locked ? PixelArt.SpikeRed : heat.InRed(t) ? PixelArt.Orange : PixelArt.PlayerShot;
+        DrawRect(new Rect2(gx, gy + gh - fill, gw, fill), fillColor);
+        int needle = gy + gh - fill;
+        DrawRect(new Rect2(gx - 3, needle, gw + 6, 1), PixelArt.PlayerShotCore);
+        if (heat.Locked)
+            PixelArt.DrawText(this, "LOCK", new Vector2I(gx + 12, gy + 18), PixelArt.SpikeRed);
+        else if (perfect)
+            PixelArt.DrawText(this, "VENT", new Vector2I(gx + 12, gy + 4), PixelArt.Hazard);
+        if (heat.Streak > 0)
+            PixelArt.DrawText(this, $"STREAK {heat.Streak}", new Vector2I(gx + 12, gy + 30), PixelArt.OrangeLight);
+        if (heat.Overclock > 0)
+            PixelArt.DrawText(this, "OVERCLOCK", new Vector2I(gx + 12, gy + 40), PixelArt.VisorGlint);
+        if (heat.CoolantStored)
+            PixelArt.DrawText(this, "COOLANT", new Vector2I(gx + 12, gy + 50), new Color("7ec8ff"));
 
         // Boss HP column, top-right, while the fight is on.
         if (w.Boss is { } b && (b.Active || b.State == Sim.Boss.Dying))

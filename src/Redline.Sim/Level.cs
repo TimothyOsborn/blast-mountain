@@ -61,7 +61,7 @@ public sealed record Room(string Name, int X, int Y, int W, int H)
     public FxRect Bounds => new(X * Fx.Tile, Y * Fx.Tile, W * Fx.Tile, H * Fx.Tile);
 }
 
-public enum SpawnKind { Walker, Turret, Flyer, Boss, Belay }
+public enum SpawnKind { Walker, Turret, Flyer, Boss, Belay, Overclock, Coolant }
 
 /// <summary>An entity placed in the level. (X, Y) is the bottom-centre in pixels; A and B are kind-specific.</summary>
 public sealed record Spawn(SpawnKind Kind, int X, int Y, int Facing = -1, int A = 0, int B = 0);
