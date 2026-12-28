@@ -20,6 +20,9 @@ public sealed class Boss : Enemy
     public const int Dormant = 0, Intro = 1, Ready = 2, RamWindup = 3, Ram = 4, Stunned = 5,
         HopWindup = 6, Hop = 7, VolleyWindup = 8, Volley = 9, Dying = 10, Defeated = 11;
 
+    public static readonly string[] StateNames =
+        { "Dormant", "Intro", "Ready", "RamWindup", "Ram", "Stunned", "HopWindup", "Hop", "VolleyWindup", "Volley", "Dying", "Defeated" };
+
     public const int WidthPx = 48, HeightPx = 32;
     public int Vx, Vy, Attacks, ShotsLeft, HopTargetX, LastMove, Invuln;
     private int _floorY;

@@ -12,8 +12,16 @@ env:
 
 jobs:
   sim-tests:
-    name: Simulation tests and replay regression (.NET)
-    runs-on: ubuntu-24.04
+    # Same replays and hashes on both: the M0 exit criterion "replays bit-exact on Linux and Windows".
+    name: Simulation tests and replay regression (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+    defaults:
+      run:
+        shell: bash
     steps:
       # actions/checkout initialises a SHA-1 repository and cannot fetch this repository's SHA-256 commits.
       - name: Check out (SHA-256 repository)

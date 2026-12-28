@@ -1,2 +1,206 @@
-# blast-mountain
-# blast-mountain
+# Redline Apex: M0 movement and shooting feel prototype
+
+A Mega Man X-style precision action platformer with rage-game stakes. This is milestone **M0** from the game design
+document (v2.0): a fresh Godot 4 .NET project that tests how Piton moves and shoots.
+
+It contains:
+
+- a deterministic 60 Hz integer fixed-point simulation with tile AABB collision;
+- Piton's run, variable jump, dash, dash-jump, wall-slide and wall-jump, with HP, knockback, invulnerability,
+  instant-kill spikes and belay respawns;
+- a basic blaster behind a swappable weapon interface;
+- a greybox movement gym with 3 test enemies and a test boss (the Test Ram);
+- live tuning, a debug overlay, a hitbox view, replays, a CLI and headless regression tests.
+
+All art is placeholder pixel art generated in code. The game renders at 640 x 360 and is shown at a whole-number scale.
+
+## Run it
+
+You need the [.NET 10 SDK](https://dotnet.microsoft.com/download) and
+[Godot 4.8 .NET](https://godotengine.org/download) (the "mono" build).
+
+```bash
+dotnet build game/RedlineApex.csproj
+godot --path game                       # or open game/project.godot in the Godot editor and press F5
+```
+
+Useful options go after `--`:
+
+```bash
+godot --path game -- --room 3                       # start at the boss gate (0 start, 1 wall shaft, 2 combat, 3 boss gate)
+godot --path game -- --play-replay ../replays/boss-fight.rpl
+godot --path game -- --play-replay ../replays/movement-tour.rpl,../replays/combat-run.rpl --loop-replay
+godot --path game -- --default-tuning               # ignore your saved tuning
+godot --path game -- --tuning my.cfg                # Key=Value lines, e.g. DashSpeed=900
+godot --path game -- --no-overlay --fps-log
+```
+
+The demo video was rendered with Godot's Movie Maker mode, which renders every frame at a fixed 60 FPS:
+
+```bash
+godot --path game --resolution 1280x720 --write-movie demo.avi --fixed-fps 60 -- --no-overlay \
+  --play-replay ../replays/movement-tour.rpl,../replays/combat-run.rpl,../replays/boss-fight.rpl --quit-after-playlist
+```
+
+## Controls
+
+| Action | Keyboard | Gamepad |
+| --- | --- | --- |
+| Move | Arrows or WASD | D-pad or left stick (counts past half tilt) |
+| Jump (hold for higher) | Space or K | A |
+| Dash (tap for short, hold for full) | Shift or L | B or right trigger |
+| Shoot | J | X |
+| Previous / next weapon | Q / E | LB / RB |
+| Back to the blaster | R | LB + RB |
+
+Dash-jump: jump during a dash, or press both together; Piton keeps dash speed until landing. Wall-jump: jump while
+sliding down a wall or within a few pixels of one; hold dash as well for a dash-wall-jump. Shots go horizontally
+(GDD: horizontal-only aim); while wall-sliding Piton fires away from the wall.
+
+Debug keys:
+
+| Key | Action |
+| --- | --- |
+| F1 | Tuning panel (sliders; changes are recorded into the replay) |
+| F2 | Debug overlay (state, position, velocity, HP, input) and the controls line |
+| F3 | Hitbox view: collision box (blue), hurtbox (green), enemy hurtboxes (yellow) and hitboxes (red), shots, spike hazard boxes |
+| F5 / Back | Restart the current room start |
+| F9 | Restart at the next room start (start, wall shaft, combat, boss gate) |
+| F6 | Save the current run as a replay (to `user://replays`) |
+| F7 | Play the last saved replay |
+
+## The gym
+
+The level is one map of five rooms. The camera locks to the room Piton is in and scrolls between rooms.
+
+1. **Run and jump**: steps of 1, 2 and 3 tiles (a full jump clears 3), a 3-tile spike pit (run-jump), a 6-tile spike
+   pit (dash-jump), and one-way girders.
+2. **Wall shaft**: two screens tall. Wall-jump up the pillar and the right wall to reach the combat floor.
+3. **Combat**: a **walker** (crouches and flashes, then lunges), a **turret** (barrel glows, then fires a slow
+   bullet) and a **sine flyer** (hovers and flashes over you, then drops a bomb). A belay before the boss gate.
+4. **Boss arena**: the **Test Ram**, 32 HP, with three telegraphed attacks it cycles through:
+   - Ram charge: rears back with the blade raised, then charges along the floor. Jump over it; it is stunned briefly on hitting a wall.
+   - Hop: crouches, then leaps to where you stood. Dash out of the landing zone. From half HP its landing sends out shockwaves.
+   - Scrap volley: raises its cannon, then fires 3 shots alternating low and high (5 shots below a quarter HP).
+   It gets faster below half HP and rests less below a quarter. Every hit gives it a short flash in which it shrugs
+   off shots, so the fight lasts long enough to learn the pattern.
+5. **Fall-back**: under the combat room. Falling in costs time, not progress.
+
+Fairness rules from the GDD are built in: every enemy attack has a telegraph of at least 20 frames and every boss
+attack at least 30 (the tuning panel cannot go lower); enemies only act while Piton is in their room; re-entering a
+room resets it; spikes are bright red and white and their hazard box is smaller than the art.
+
+## Tuning
+
+Every feel value is an integer in `src/Redline.Sim/Tuning.cs`, and the F1 panel lists them all with a description.
+Speeds are in 1/256 px per frame (256 = 1 px/f = 60 px/s), durations in frames at 60 Hz. The main knobs:
+
+| Knob | Default | What it does |
+| --- | --- | --- |
+| `RunSpeed` | 384 (1.5 px/f) | Run speed; instant start and stop |
+| `Gravity` | 64 | Fall acceleration per frame |
+| `JumpSpeed` | 1248 (4.9 px/f) | Take-off speed; a full jump rises about 50 px (3 tiles) |
+| `JumpCutSpeed` | 256 | Upward speed cap when jump is released (variable height) |
+| `MaxFallSpeed` | 1408 (5.5 px/f) | Terminal fall speed |
+| `CoyoteFrames` / `JumpBufferFrames` | 5 / 6 | Late and early jump forgiveness |
+| `DashSpeed` / `DashFrames` | 888 (3.5 px/f) / 30 | Dash speed (kept through a dash-jump) and longest dash |
+| `DashReleaseEnds` | 1 | Releasing dash ends it (tap for a short dash) |
+| `WallStickFrames` / `WallSlideSpeed` | 4 / 469 | Pause on catching a wall, then slide speed |
+| `WallJumpSpeed` / `WallKickFrames` | 1248 / 7 | Wall-jump height and how long the kick away from the wall locks steering |
+| `WallJumpReachPx` | 3 | How close to a wall a jump counts as a wall-jump |
+| `MaxHp` | 8 | HP pips |
+| `KnockbackSpeed` / `KnockbackFrames` / `InvulnFrames` | 307 / 20 / 75 | Hit reaction |
+| `ShotSpeed` / `ShotMaxOnScreen` / `ShotCooldown` | 1536 (6 px/f) / 3 / 4 | Basic shot |
+| `WalkerTelegraph` / `TurretTelegraph` / `FlyerTelegraph` | 24 / 30 / 24 | Enemy wind-ups (minimum 20) |
+| `BossTelegraph` / `BossRecover` / `BossInvulnFrames` / `BossHp` | 36 / 40 / 12 / 32 | Boss wind-up (minimum 30), rest, hit flash, HP |
+
+"Save as my defaults" in the panel writes `user://tuning.cfg`, which is loaded on the next start unless you pass
+`--default-tuning`. Tuning changes during a run are stored in its replay, so replays stay exact.
+
+## The blaster and adding a weapon mechanic
+
+The blaster is deliberately minimal while its final mechanic is being designed: a plain horizontal shot, up to 3 on
+screen, with a short press buffer. There is no charge shot. Weapons implement `IWeapon` in
+`src/Redline.Sim/Weapons.cs`:
+
+```csharp
+public interface IWeapon
+{
+    int Id { get; }
+    string Name { get; }
+    int Meter { get; }                 // 0..256 for a HUD meter (charge, heat, ammo), or -1
+    void Reset();
+    void Tick(World world, Player player, Trigger trigger, bool canFire);
+    void AddTo(ref StateHasher h);     // hash all weapon state so replays stay exact
+}
+```
+
+`Trigger` gives the shoot button's held, pressed and released state plus how many frames it has been held, so a
+hold, release, tap-rhythm or meter mechanic needs no new input plumbing. A weapon spawns `Projectile`s (team, size,
+speed, damage, pierce, gravity) into the world. To try a mechanic, add a class and list it in `Arsenal.Default()`.
+Q/E switch between weapons, and the HUD shows the name and meter. `CombatTests.ANewWeaponPlugsInThroughTheInterface`
+adds a release-to-fire test weapon this way.
+
+## How it is built
+
+- `src/Redline.Sim`: the simulation, a plain .NET library with no Godot dependency. Positions are 1/256 px
+  integers; there is no floating point anywhere in it (a test checks this), so results are bit-exact on every
+  platform. 60 ticks per second, one tick per displayed frame. Collision is swept per axis against the 16 px tile grid
+  (solid, one-way, spike).
+- `game/`: the Godot project. It only reads the simulation state and draws it. The game is drawn at 640 x 360 into
+  a SubViewport, then shown at the largest whole-number scale that fits the window (2x at 1280 x 720 and on Steam
+  Deck, 3x at 1920 x 1080, 6x at 4K), centred with black bars, nearest-neighbour, with positions snapped to whole
+  pixels and no interpolation. The GDD names Godot's "viewport" stretch mode; the SubViewport gives the same image
+  but lets the debug overlay and tuning panel draw at full window resolution so they stay readable.
+- `tools/Redline.Cli`: the `redline` command-line tool.
+- `tests/Redline.Sim.Tests`: xUnit tests for movement frame data, combat, fairness rules, determinism and replays.
+- `replays/`: recorded replays checked by the tests and CI, with the input scripts they were made from in
+  `replays/scripts/`.
+
+Infrastructure copied from the closed Wheel-bot prototype (PR #1, pinned commit `3a4647b6…`) and adapted: the replay
+format, harness and recorder, the state hasher, the tuning panel, the debug overlay, the headless verifier, the input
+self-test, the CLI, the tests layout and CI. None of the Wheel-bot physics was kept.
+
+## Replays, tests and the CLI
+
+```bash
+dotnet test tests/Redline.Sim.Tests                         # 56 tests incl. replay regression
+dotnet run --project tools/Redline.Cli -- verify replays/*.rpl
+dotnet run --project tools/Redline.Cli -- run replays/scripts/movement-tour.txt --trace 30
+dotnet run --project tools/Redline.Cli -- record replays/scripts/combat-run.txt replays/combat-run.rpl
+dotnet run --project tools/Redline.Cli -- bot-boss replays/boss-fight.rpl    # a scripted bot fights the boss
+dotnet run --project tools/Redline.Cli -- map                                # the gym as ASCII
+godot --headless --path game -- --verify-replays ../replays                  # same check inside Godot
+godot --headless --path game -- --input-selftest                             # keyboard and gamepad bindings
+```
+
+A replay (`.rpl`) is a short text file: level, optional start position, the starting tuning, tuning changes, the
+run-length-encoded buttons of every frame, and the expected final state including a hash of the whole simulation.
+Input scripts (`replays/scripts/*.txt`) list `<tick> <buttons>` lines (`L R U D J X S Q E`, `-` for none). After an
+intended change to the simulation, rebake the expectations with `redline rebake replays/*.rpl` (and re-run
+`bot-boss` if the boss changed) and review the diff.
+
+CI runs the tests and the CLI check on Linux and Windows (the same replays must give the same hashes on both), then
+builds the Godot project, imports it, and runs the in-engine replay check and the input self-test headless.
+
+## M0 status
+
+| GDD M0 item | Status |
+| --- | --- |
+| Fresh project, reusable infrastructure copied from the pinned PR #1 commit | Done |
+| Fixed-point 60 Hz simulation | Done |
+| Run, jump, dash, dash-jump, wall-slide, wall-jump | Done |
+| Charge blaster | Replaced on purpose by a basic shot behind `IWeapon` while the blaster is redesigned |
+| Tile collision | Done for solid, one-way and spike tiles. **Slopes are not in yet** |
+| Room camera | Done |
+| Pixel-perfect 640 x 360 integer-scaled view | Done |
+| Greybox movement gym with placeholder pixel sprites | Done |
+| 3 test enemies (walker, turret, sine flyer), one test boss pattern | Done |
+| Live tuning panel, hitbox debug view | Done |
+| Exit: one-frame input latency verified | Done in the simulation: tests check that jump, dash and shot react on the same tick the button is first seen. Not yet measured end to end on hardware |
+| Exit: replays bit-exact on Linux and Windows | Checked by CI on both |
+| Exit: testers call the controls tight | Needs playtesters |
+| Exit: title cleared or replaced | Not started (trademark and Steam name search) |
+
+Not in M0 by design: sound (the GDD wants telegraph sounds), real art, the Aseprite pipeline, the air-dash upgrade and
+all other upgrades.
