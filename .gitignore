@@ -1,0 +1,16 @@
+# .NET
+bin/
+obj/
+*.user
+TestResults/
+
+# Godot
+.godot/
+game/.godot/
+export_presets.cfg
+/build/
+
+# OS / editors
+.DS_Store
+.vscode/
+.idea/

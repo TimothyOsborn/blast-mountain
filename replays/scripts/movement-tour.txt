@@ -1,0 +1,44 @@
+# Movement tour: every base move, from the gym start to the combat room. No hits, no deaths.
+0    R
+28   RJ     # full jump onto the 1-tile step
+58   R
+68   RJ     # onto the 2-tile step
+98   R      # run off it, against the 3-tile wall
+166  RJ     # full jump onto the 3-tile wall
+200  R
+256  RJ     # run-jump the 3-tile spike pit
+290  R
+300  RX     # dash...
+308  RXJ    # ...and dash-jump the 6-tile spike pit
+350  R      # chain dashes to the wall shaft
+352  RX
+382  R
+383  RX
+413  R
+414  RX
+444  R
+445  RX
+475  R
+476  RX
+506  R
+507  RX
+537  R
+567  RJ     # jump into the shaft, then climb the right wall with repeated wall-jumps
+581  R
+583  RJ
+597  R
+599  RJ
+613  R
+615  RJ
+629  R
+631  RJ
+645  R
+647  RJ
+661  R
+663  RJ
+677  R
+679  RJ
+693  R
+695  RJ
+700  R      # over the top and into the combat room
+end 840
