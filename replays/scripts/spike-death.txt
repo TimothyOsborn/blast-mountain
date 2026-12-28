@@ -1,0 +1,8 @@
+# Walks into the first spike pit (instant kill), respawns at the start with full HP, then jumps the pit.
+start 440 672
+0    R
+40   -
+90   R
+96   RJ
+130  R
+end 150

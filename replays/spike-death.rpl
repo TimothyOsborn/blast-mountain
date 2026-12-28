@@ -1,0 +1,54 @@
+redline-replay 2
+# Compiled from input script spike-death.txt
+level gym
+start 112640 172032
+sim_hz 60
+tuning RunSpeed 384
+tuning Gravity 64
+tuning JumpSpeed 1248
+tuning JumpCutSpeed 256
+tuning MaxFallSpeed 1408
+tuning CoyoteFrames 5
+tuning JumpBufferFrames 6
+tuning DashSpeed 888
+tuning DashFrames 30
+tuning DashReleaseEnds 1
+tuning DashBufferFrames 4
+tuning WallStickFrames 4
+tuning WallSlideSpeed 469
+tuning WallJumpSpeed 1248
+tuning WallKickFrames 7
+tuning WallJumpReachPx 3
+tuning MaxHp 8
+tuning KnockbackSpeed 307
+tuning KnockbackFrames 20
+tuning InvulnFrames 75
+tuning RespawnFrames 50
+tuning ShotSpeed 1536
+tuning ShotMaxOnScreen 3
+tuning ShotCooldown 4
+tuning ShotBufferFrames 6
+tuning WalkerTelegraph 24
+tuning TurretTelegraph 30
+tuning FlyerTelegraph 24
+tuning BossTelegraph 36
+tuning BossHp 32
+tuning BossInvulnFrames 12
+tuning BossRecover 40
+input 40 2
+input 50 0
+input 6 2
+input 34 18
+input 20 2
+expect boss_defeats 0
+expect boss_hp 32
+expect deaths 1
+expect hash bbefc2c694e0e083
+expect hits_taken 0
+expect hp 8
+expect kills 0
+expect room 0
+expect state Run
+expect tick 150
+expect x 135680
+expect y 172032

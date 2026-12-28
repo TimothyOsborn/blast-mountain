@@ -1,0 +1,39 @@
+# Combat run: walker, turret and sine flyer cleared with the basic shot, then the pit and the boss-gate belay.
+start 1600 304
+0    R
+4    RS     # three shots for the walker
+6    R
+14   RS
+16   R
+24   RS
+26   R
+233  -      # stop in range of the turret and shoot it
+234  S
+236  -
+244  S
+246  -
+254  S
+256  -
+290  S
+292  -
+358  J      # jump its last bullet
+385  -
+390  R      # walk up below the flyer's lane
+490  -
+500  J      # jump-shoot the flyer at the top of each jump
+515  JS
+517  J
+519  JS
+521  J
+540  -
+560  J
+575  JS
+577  J
+579  JS
+581  J
+600  R      # over the turret's plinth
+650  RJ
+690  R
+728  RJ     # jump the pit
+770  R      # and light the boss-gate belay
+end 860
