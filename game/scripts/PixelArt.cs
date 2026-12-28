@@ -38,7 +38,7 @@ public static class PixelArt
     public static readonly Color EnemyShotDark = new("a3134a");
     public static readonly Color SpikeRed = new("e8344a");
     public static readonly Color SpikeTip = new("ffe8ea");
-    public static readonly Color TelegraphFlash = new("fff4c0");
+    public static readonly Color TelegraphFlash = new("ffd23a");
     public static readonly Color HitFlash = new("ffffff");
 
     public enum Pose { Idle0, Idle1, Run0, Run1, Run2, Run3, Jump, Fall, Dash, WallSlide, WallKick, Hurt }
@@ -167,6 +167,19 @@ public static class PixelArt
         return img;
     }
 
+    /// <summary>Blends every body pixel toward a colour, keeping the shading (telegraphs read as "lit up", not as a hit).</summary>
+    private static Image Tint(Image src, Color c, float amount)
+    {
+        var img = (Image)src.Duplicate();
+        for (int y = 0; y < img.GetHeight(); y++)
+            for (int x = 0; x < img.GetWidth(); x++)
+            {
+                var p = img.GetPixel(x, y);
+                if (p.A > 0.5f && p != Outline) img.SetPixel(x, y, p.Lerp(c, amount));
+            }
+        return img;
+    }
+
     private static ImageTexture Tex(Image img) => ImageTexture.CreateFromImage(img);
 
     private static Image Mirror(Image src)
@@ -179,7 +192,7 @@ public static class PixelArt
     private static Sprite MakeSprite(Image img, bool outline = true)
     {
         if (outline) AddOutline(img);
-        var flash = Recolor(img, TelegraphFlash);
+        var flash = Tint(img, TelegraphFlash, 0.6f);
         var hit = Recolor(img, HitFlash);
         return new Sprite
         {
