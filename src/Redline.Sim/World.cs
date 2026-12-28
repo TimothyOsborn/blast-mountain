@@ -25,6 +25,13 @@ public enum SimEvents : uint
     Belay = 1 << 15,
     RoomChanged = 1 << 16,
     ShotBlocked = 1 << 17,
+    Overheat = 1 << 18,
+    Vent = 1 << 19,
+    PerfectVent = 1 << 20,
+    Recoil = 1 << 21,
+    CoolantUsed = 1 << 22,
+    PickupTaken = 1 << 23,
+    UpgradeLost = 1 << 24,
 }
 
 /// <summary>
@@ -42,6 +49,7 @@ public sealed class World
     public List<Enemy> Enemies { get; } = new();
     public List<Projectile> Projectiles { get; } = new();
     public List<Spawn> Belays { get; } = new();
+    public List<Pickup> Pickups { get; } = new();
     public Boss? Boss { get; }
 
     public long Tick { get; private set; }
@@ -66,6 +74,10 @@ public sealed class World
                 case SpawnKind.Flyer: Enemies.Add(new Flyer(s, room)); break;
                 case SpawnKind.Boss: Boss = new Boss(s, room); Enemies.Add(Boss); break;
                 case SpawnKind.Belay: Belays.Add(s); break;
+                case SpawnKind.Overclock:
+                case SpawnKind.Coolant:
+                    Pickups.Add(new Pickup { Kind = s.Kind, X = s.X * Fx.One, Y = s.Y * Fx.One });
+                    break;
             }
         }
         if (level.Rooms.Count == 0) level.Rooms.Add(new Room("All", 0, 0, level.Width, level.Height));
@@ -86,6 +98,8 @@ public sealed class World
         ResolveHits();
         TrackRoom();
         CheckBelays();
+        CheckPickups();
+        CheckUpgradeLoss();
         Tick++;
     }
 
@@ -97,10 +111,45 @@ public sealed class World
         return n;
     }
 
+    /// <summary>Cool pellets only. Red-band shots and vent blasts are not part of the 3-on-screen limit.</summary>
+    public int CountPellets()
+    {
+        int n = 0;
+        foreach (var p in Projectiles)
+            if (p.Alive && p.Team == Team.Player && p.Kind == ProjectileKind.Pellet) n++;
+        return n;
+    }
+
+    /// <summary>Hot Streak is lost on a hit. Overclock and Coolant stay until death or a fall past their belay.</summary>
+    public void OnPlayerHit()
+    {
+        if (Arsenal.Heat.Streak == 0) return;
+        Arsenal.Heat.Streak = 0;
+        Arsenal.Heat.StreakBelayY = int.MinValue;
+        Events |= SimEvents.UpgradeLost;
+    }
+
+    /// <summary>A kill without a hit raises Hot Streak, up to 3, and records the belay where it was gained.</summary>
+    public void OnEnemyKilled()
+    {
+        var heat = Arsenal.Heat;
+        if (heat.Streak >= 3) return;
+        if (heat.Streak == 0) heat.StreakBelayY = BelayFeetY();
+        heat.Streak++;
+    }
+
+    /// <summary>Feet Y of the belay a temporary upgrade is tied to, or the current respawn point.</summary>
+    public int BelayFeetY()
+    {
+        if (LitBelay >= 0 && LitBelay < Belays.Count) return Belays[LitBelay].Y * Fx.One;
+        return RespawnPoint.Y;
+    }
+
     public void RespawnPlayer()
     {
         Player.Spawn(RespawnPoint, Tuning);
         Arsenal.Reset();
+        // Temporary upgrades are lost on death. Taken pickups stay taken.
         Projectiles.Clear();
         foreach (var e in Enemies) e.Reset(Tuning);
         Room = Level.RoomIndexAt(Player.X, Player.Y - 1);
@@ -138,7 +187,7 @@ public sealed class World
                     ShotsHit++;
                     bool killed = e.TakeHit(this, p.Damage);
                     Events |= SimEvents.EnemyHit;
-                    if (killed && e is not Sim.Boss) { EnemiesKilled++; Events |= SimEvents.EnemyKilled; }
+                    if (killed && e is not Sim.Boss) { EnemiesKilled++; Events |= SimEvents.EnemyKilled; OnEnemyKilled(); }
                     if (!p.Pierce) { p.Alive = false; break; }
                 }
             }
@@ -184,6 +233,61 @@ public sealed class World
         }
     }
 
+    private void CheckPickups()
+    {
+        if (Player.Dead) return;
+        foreach (var p in Pickups)
+        {
+            if (p.Taken) continue;
+            var area = FxRect.FromFoot(p.X, p.Y, 12, 16);
+            if (!area.Overlaps(Player.Box)) continue;
+            p.Taken = true;
+            int belayY = BelayFeetY();
+            if (p.Kind == SpawnKind.Overclock)
+            {
+                Arsenal.Heat.Overclock = Tuning.OverclockFrames;
+                Arsenal.Heat.OverclockBelayY = belayY;
+            }
+            else if (p.Kind == SpawnKind.Coolant && !Arsenal.Heat.CoolantStored)
+            {
+                // Stored, not used. One slot: a second canister is left behind.
+                Arsenal.Heat.CoolantStored = true;
+                Arsenal.Heat.CoolantBelayY = belayY;
+            }
+            else
+            {
+                p.Taken = false;
+                continue;
+            }
+            Events |= SimEvents.PickupTaken;
+        }
+    }
+
+    /// <summary>Lost when Piton falls below the belay where the upgrade was gained.</summary>
+    private void CheckUpgradeLoss()
+    {
+        if (Player.Dead) return;
+        var heat = Arsenal.Heat;
+        if (heat.Streak > 0 && heat.StreakBelayY != int.MinValue && Player.Y > heat.StreakBelayY + Fx.Px(24))
+        {
+            heat.Streak = 0;
+            heat.StreakBelayY = int.MinValue;
+            Events |= SimEvents.UpgradeLost;
+        }
+        if (heat.Overclock > 0 && heat.OverclockBelayY != int.MinValue && Player.Y > heat.OverclockBelayY + Fx.Px(24))
+        {
+            heat.Overclock = 0;
+            heat.OverclockBelayY = int.MinValue;
+            Events |= SimEvents.UpgradeLost;
+        }
+        if (heat.CoolantStored && heat.CoolantBelayY != int.MinValue && Player.Y > heat.CoolantBelayY + Fx.Px(24))
+        {
+            heat.CoolantStored = false;
+            heat.CoolantBelayY = int.MinValue;
+            Events |= SimEvents.UpgradeLost;
+        }
+    }
+
     public ulong ComputeStateHash()
     {
         var h = new StateHasher();
@@ -197,6 +301,8 @@ public sealed class World
         foreach (var e in Enemies) e.AddTo(ref h);
         h.Add(Projectiles.Count);
         foreach (var p in Projectiles) p.AddTo(ref h);
+        h.Add(Pickups.Count);
+        foreach (var p in Pickups) p.AddTo(ref h);
         return h.Value;
     }
 }

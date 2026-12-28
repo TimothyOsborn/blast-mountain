@@ -51,6 +51,11 @@ public partial class WorldView : Node2D
         if (p.State == PlayerState.WallSlide && w.Tick % 5 == 0)
             Spark(px + p.WallDir * 7, py - 4, PixelArt.PlayerShot);
         if ((e & SimEvents.Shot) != 0) _muzzleFlash = 3;
+        if ((e & SimEvents.Overheat) != 0 || (w.Arsenal.Heat.Locked && w.Tick % 4 == 0))
+            Burst(px + p.Facing * 8, py - 18, 3, new Color("c8d0d8"), 0.6f);
+        if ((e & SimEvents.PerfectVent) != 0) Burst(px + p.AimDir * 16, py - 16, 10, PixelArt.OrangeLight, 1.8f);
+        if ((e & SimEvents.Recoil) != 0) Dust(px - p.AimDir * 6, py, 4);
+        if ((e & SimEvents.PickupTaken) != 0) Burst(px, py - 12, 6, PixelArt.VisorGlint, 1.1f);
         if ((e & SimEvents.PlayerHurt) != 0) Burst(px, py - 14, 8, PixelArt.HitFlash, 1.6f);
         if ((e & SimEvents.PlayerDied) != 0)
         {
@@ -158,6 +163,7 @@ public partial class WorldView : Node2D
         DrawTiles();
         DrawSigns();
         DrawBelays();
+        DrawPickups();
 
         foreach (var g in _ghosts)
         {
@@ -208,6 +214,16 @@ public partial class WorldView : Node2D
         }
     }
 
+    private void DrawPickups()
+    {
+        foreach (var p in World.Pickups)
+        {
+            if (p.Taken) continue;
+            var tex = p.Kind == SpawnKind.Overclock ? PixelArt.Overclock : PixelArt.CoolantCan;
+            DrawTexture(tex, new Vector2((p.X >> Fx.Shift) - 5, (p.Y >> Fx.Shift) - 12));
+        }
+    }
+
     private void DrawBelays()
     {
         for (int i = 0; i < World.Belays.Count; i++)
@@ -237,12 +253,21 @@ public partial class WorldView : Node2D
             DrawTexture(PixelArt.VisorCrack.Get(facing), new Vector2(x + cx, y + v.Y));
         }
 
+        // Barrel glow by palette, no extra frames: cool, red band, perfect window, overheat.
+        var heat = World.Arsenal.Heat;
+        var glow = heat.Locked ? PixelArt.SpikeRed
+            : heat.InPerfectWindow(World.Tuning) && tick / 4 % 2 == 0 ? PixelArt.Hazard
+            : heat.InRed(World.Tuning) ? PixelArt.Orange
+            : PixelArt.SteelLight;
+        int bx = (p.X >> Fx.Shift) + p.AimDir * 8, by = (p.Y >> Fx.Shift) - (p.State == PlayerState.Dash ? 13 : 18);
+        DrawRect(new Rect2(bx, by, 3, 2), glow);
+
         if (_muzzleFlash > 0)
         {
             var m = p.Muzzle;
             int mx = m.X >> Fx.Shift, my = m.Y >> Fx.Shift;
             DrawRect(new Rect2(mx - 2 + p.AimDir * 2, my - 2, 4, 4), PixelArt.PlayerShotCore);
-            DrawRect(new Rect2(mx - 1 + p.AimDir * 4, my - 3, 2, 6), PixelArt.PlayerShot);
+            DrawRect(new Rect2(mx - 1 + p.AimDir * 4, my - 3, 2, 6), glow);
         }
     }
 
@@ -297,6 +322,8 @@ public partial class WorldView : Node2D
         var spr = pr.Kind switch
         {
             ProjectileKind.Pellet => PixelArt.Pellet,
+            ProjectileKind.Heavy => PixelArt.Heavy,
+            ProjectileKind.VentBlast => PixelArt.VentBlast,
             ProjectileKind.EnemyBullet => PixelArt.Bullet,
             ProjectileKind.Bomb => PixelArt.Bomb,
             ProjectileKind.Scrap => PixelArt.Scrap,

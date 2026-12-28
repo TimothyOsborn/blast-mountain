@@ -81,6 +81,22 @@ public static class InputSelfTest
         Check("keyboard R = weapon reset", Buttons.WeaponPrev | Buttons.WeaponNext);
         KeyEvent(Key.R, false);
 
+        KeyEvent(Key.U, true);
+        Check("keyboard U = vent", Buttons.Vent);
+        KeyEvent(Key.U, false);
+
+        KeyEvent(Key.C, true);
+        Check("keyboard C = use coolant", Buttons.Coolant);
+        KeyEvent(Key.C, false);
+
+        Pad(JoyButton.Y, true);
+        Check("gamepad Y = vent", Buttons.Vent);
+        Pad(JoyButton.Y, false);
+
+        Axis(JoyAxis.TriggerLeft, 1f);
+        Check("left trigger = use coolant", Buttons.Coolant);
+        Axis(JoyAxis.TriggerLeft, 0f);
+
         Check("all released", Buttons.None);
 
         GD.Print($"[input] {(failures.Count == 0 ? "all bindings OK" : $"{failures.Count} failures")}");

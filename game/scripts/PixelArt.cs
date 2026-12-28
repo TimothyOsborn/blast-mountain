@@ -74,7 +74,8 @@ public static class PixelArt
     public static Sprite[] Turret = null!;      // idle, windup
     public static Sprite[] Flyer = null!;       // drift0, drift1
     public static Sprite[] Boss = null!;        // idle, ram windup, hop windup, volley windup, stunned
-    public static Sprite Pellet = null!, Bullet = null!, Bomb = null!, Scrap = null!, Shockwave = null!;
+    public static Sprite Pellet = null!, Heavy = null!, VentBlast = null!, Bullet = null!, Bomb = null!, Scrap = null!, Shockwave = null!;
+    public static ImageTexture Overclock = null!, CoolantCan = null!;
     private static Image _rock = null!, _rockTop = null!, _girder = null!, _spike = null!;
     public static ImageTexture BelayOff = null!, BelayOn = null!;
     public static ImageTexture Backdrop = null!, FarRidge = null!, NearRidge = null!;
@@ -95,6 +96,10 @@ public static class PixelArt
         Flyer = new[] { MakeSprite(DrawFlyer(0)), MakeSprite(DrawFlyer(1)) };
         Boss = new[] { MakeSprite(DrawBoss(0)), MakeSprite(DrawBoss(1)), MakeSprite(DrawBoss(2)), MakeSprite(DrawBoss(3)), MakeSprite(DrawBoss(4)) };
         Pellet = MakeSprite(DrawPellet());
+        Heavy = MakeSprite(DrawHeavy());
+        VentBlast = MakeSprite(DrawVentBlast());
+        Overclock = Tex(DrawOverclock());
+        CoolantCan = Tex(DrawCoolant());
         Bullet = MakeSprite(DrawBullet());
         Bomb = MakeSprite(DrawBomb());
         Scrap = MakeSprite(DrawScrap());
@@ -355,6 +360,42 @@ public static class PixelArt
         var img = New(8, 6);
         Rect(img, 1, 1, 6, 4, PlayerShot);
         Rect(img, 3, 2, 3, 2, PlayerShotCore);
+        return img;
+    }
+
+    private static Image DrawHeavy()
+    {
+        var img = New(12, 8);
+        Rect(img, 1, 1, 10, 6, Orange);
+        Rect(img, 3, 2, 6, 4, OrangeLight);
+        Rect(img, 5, 3, 3, 2, PlayerShotCore);
+        return img;
+    }
+
+    private static Image DrawVentBlast()
+    {
+        var img = New(28, 20);
+        Rect(img, 2, 4, 24, 12, new Color("ff6a2a"));
+        Rect(img, 6, 6, 16, 8, OrangeLight);
+        Rect(img, 10, 8, 8, 4, PlayerShotCore);
+        return img;
+    }
+
+    private static Image DrawOverclock()
+    {
+        var img = New(10, 12);
+        Rect(img, 2, 1, 6, 10, Hazard);
+        Rect(img, 3, 2, 4, 3, PlayerShotCore);
+        Rect(img, 4, 6, 2, 4, Orange);
+        return img;
+    }
+
+    private static Image DrawCoolant()
+    {
+        var img = New(10, 12);
+        Rect(img, 2, 2, 6, 9, new Color("3a7ca5"));
+        Rect(img, 3, 3, 4, 6, new Color("7ec8ff"));
+        Rect(img, 4, 0, 2, 2, SteelLight);
         return img;
     }
 

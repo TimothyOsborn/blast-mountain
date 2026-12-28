@@ -8,7 +8,7 @@ It contains:
 - a deterministic 60 Hz integer fixed-point simulation with tile AABB collision;
 - Piton's run, variable jump, dash, dash-jump, wall-slide and wall-jump, with HP, knockback, invulnerability,
   instant-kill spikes and belay respawns;
-- a basic blaster behind a swappable weapon interface;
+- the Redline heat blaster behind a swappable weapon interface: heat as power, a red band, overheat lockout, a perfect-vent blast, and recoil on red-band shots;
 - a greybox movement gym with 3 test enemies and a test boss (the Test Ram);
 - live tuning, a debug overlay, a hitbox view, replays, a CLI and headless regression tests.
 
@@ -50,12 +50,16 @@ godot --path game --resolution 1280x720 --write-movie demo.avi --fixed-fps 60 --
 | Jump (hold for higher) | Space or K | A |
 | Dash (tap for short, hold for full) | Shift or L | B or right trigger |
 | Shoot | J | X |
+| Vent | U | Y |
+| Use coolant | C | LT |
 | Previous / next weapon | Q / E | LB / RB |
 | Back to the blaster | R | LB + RB |
 
 Dash-jump: jump during a dash, or press both together; Piton keeps dash speed until landing. Wall-jump: jump while
 sliding down a wall or within a few pixels of one; hold dash as well for a dash-wall-jump. Shots go horizontally
 (GDD: horizontal-only aim); while wall-sliding Piton fires away from the wall.
+
+The blaster has one heat gauge. Cool shots are pellets with no recoil, up to 3 on screen. In the red band, shots are heavy and piercing and push Piton back about half a tile (a short hop in the air). A shot that would pass the gauge overheats the blaster for about 90 frames: no shooting and no recoil. Vent (U) dumps heat; inside the highlighted window just before overheating it also fires a short-range vent blast. Coolant is stored on pickup and used with C. Overclock lasts about 10 seconds. Hot Streak builds on kills and is lost on a hit.
 
 Debug keys:
 
@@ -77,7 +81,7 @@ The level is one map of five rooms. The camera locks to the room Piton is in and
    pit (dash-jump), and one-way girders.
 2. **Wall shaft**: two screens tall. Wall-jump up the pillar and the right wall to reach the combat floor.
 3. **Combat**: a **walker** (crouches and flashes, then lunges), a **turret** (barrel glows, then fires a slow
-   bullet) and a **sine flyer** (hovers and flashes over you, then drops a bomb). A belay before the boss gate.
+   bullet) and a **sine flyer** (hovers and flashes over you, then drops a bomb). An Overclock chip and a Coolant canister sit on the floor. A belay before the boss gate.
 4. **Boss arena**: the **Test Ram**, 32 HP, with three telegraphed attacks it cycles through:
    - Ram charge: rears back with the blade raised, then charges along the floor. Jump over it; it is stunned briefly on hitting a wall.
    - Hop: crouches, then leaps to where you stood. Dash out of the landing zone. From half HP its landing sends out shockwaves.
@@ -110,7 +114,11 @@ Speeds are in 1/256 px per frame (256 = 1 px/f = 60 px/s), durations in frames a
 | `WallJumpReachPx` | 3 | How close to a wall a jump counts as a wall-jump |
 | `MaxHp` | 8 | HP pips |
 | `KnockbackSpeed` / `KnockbackFrames` / `InvulnFrames` | 307 / 20 / 75 | Hit reaction |
-| `ShotSpeed` / `ShotMaxOnScreen` / `ShotCooldown` | 1536 (6 px/f) / 3 / 4 | Basic shot |
+| `ShotSpeed` / `ShotMaxOnScreen` / `ShotCooldown` | 1536 (6 px/f) / 3 / 4 | Cool pellet |
+| `HeatPerShot` / `RedBandStart` / `PerfectVentStart` / `HeatMax` | 32 / 160 / 224 / 256 | Heat per shot, red band, perfect-vent window, overheat |
+| `CoolDelay` / `CoolPerTick` / `OverheatFrames` | 12 / 2 / 90 | Cooling delay, cooling rate, lockout |
+| `RecoilPx` / `RecoilHopSpeed` | 8 / 384 | Ground recoil (half a tile) and the air hop |
+| `OverclockFrames` | 600 | Overclock duration (about 10 s) |
 | `WalkerTelegraph` / `TurretTelegraph` / `FlyerTelegraph` | 24 / 30 / 24 | Enemy wind-ups (minimum 20) |
 | `BossTelegraph` / `BossRecover` / `BossInvulnFrames` / `BossHp` | 36 / 40 / 12 / 32 | Boss wind-up (minimum 30), rest, hit flash, HP |
 
@@ -119,9 +127,8 @@ Speeds are in 1/256 px per frame (256 = 1 px/f = 60 px/s), durations in frames a
 
 ## The blaster and adding a weapon mechanic
 
-The blaster is deliberately minimal while its final mechanic is being designed: a plain horizontal shot, up to 3 on
-screen, with a short press buffer. There is no charge shot. Weapons implement `IWeapon` in
-`src/Redline.Sim/Weapons.cs`:
+The default weapon is the Redline heat blaster (GDD 10.1). There is no hold-to-charge. Every weapon shares one heat
+gauge on `Arsenal.Heat`. Weapons implement `IWeapon` in `src/Redline.Sim/Weapons.cs`:
 
 ```csharp
 public interface IWeapon
@@ -150,8 +157,7 @@ adds a release-to-fire test weapon this way.
 - `game/`: the Godot project. It only reads the simulation state and draws it. The game is drawn at 640 x 360 into
   a SubViewport, then shown at the largest whole-number scale that fits the window (2x at 1280 x 720 and on Steam
   Deck, 3x at 1920 x 1080, 6x at 4K), centred with black bars, nearest-neighbour, with positions snapped to whole
-  pixels and no interpolation. The GDD names Godot's "viewport" stretch mode; the SubViewport gives the same image
-  but lets the debug overlay and tuning panel draw at full window resolution so they stay readable.
+  pixels and no interpolation. The SubViewport lets the debug overlay and tuning panel draw at full window resolution so they stay readable.
 - `tools/Redline.Cli`: the `redline` command-line tool.
 - `tests/Redline.Sim.Tests`: xUnit tests for movement frame data, combat, fairness rules, determinism and replays.
 - `replays/`: recorded replays checked by the tests and CI, with the input scripts they were made from in
@@ -164,7 +170,7 @@ self-test, the CLI, the tests layout and CI. None of the Wheel-bot physics was k
 ## Replays, tests and the CLI
 
 ```bash
-dotnet test tests/Redline.Sim.Tests                         # 56 tests incl. replay regression
+dotnet test tests/Redline.Sim.Tests                         # 71 tests incl. replay regression
 dotnet run --project tools/Redline.Cli -- verify replays/*.rpl
 dotnet run --project tools/Redline.Cli -- run replays/scripts/movement-tour.txt --trace 30
 dotnet run --project tools/Redline.Cli -- record replays/scripts/combat-run.txt replays/combat-run.rpl
@@ -176,7 +182,7 @@ godot --headless --path game -- --input-selftest                             # k
 
 A replay (`.rpl`) is a short text file: level, optional start position, the starting tuning, tuning changes, the
 run-length-encoded buttons of every frame, and the expected final state including a hash of the whole simulation.
-Input scripts (`replays/scripts/*.txt`) list `<tick> <buttons>` lines (`L R U D J X S Q E`, `-` for none). After an
+Input scripts (`replays/scripts/*.txt`) list `<tick> <buttons>` lines (`L R U D J X S Q E V C`, `-` for none). `U` is up; vent is `V` and coolant is `C`. After an
 intended change to the simulation, rebake the expectations with `redline rebake replays/*.rpl` (and re-run
 `bot-boss` if the boss changed) and review the diff.
 
@@ -190,7 +196,7 @@ builds the Godot project, imports it, and runs the in-engine replay check and th
 | Fresh project, reusable infrastructure copied from the pinned PR #1 commit | Done |
 | Fixed-point 60 Hz simulation | Done |
 | Run, jump, dash, dash-jump, wall-slide, wall-jump | Done |
-| Charge blaster | Replaced on purpose by a basic shot behind `IWeapon` while the blaster is redesigned |
+| Redline heat blaster, shared heat gauge, red-band recoil | Done. Carry challenges and biome heat modifiers are design-only for now |
 | Tile collision | Done for solid, one-way and spike tiles. **Slopes are not in yet** |
 | Room camera | Done |
 | Pixel-perfect 640 x 360 integer-scaled view | Done |
