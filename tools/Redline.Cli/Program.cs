@@ -18,8 +18,9 @@ try
         "record" => Record(args[1..]),
         "verify" => Verify(args[1..]),
         "rebake" => Rebake(args[1..]),
-        "map" => Map(),
+        "map" => Map(args[1..]),
         "bot-boss" => RunBossBot(args[1..]),
+        "bot-climb" => RunClimbBot(args[1..]),
         _ => Usage(),
     };
 }
@@ -44,11 +45,13 @@ static void PrintUsage()
               Re-simulate replays and compare against their expectations. Exit 1 on any mismatch.
           rebake <replay.rpl> [...]
               Re-simulate replays and overwrite their expectations (after an intended simulation change).
-          map
-              Print the gym as ASCII (# solid, = one-way, ^ spikes).
-          bot-boss <out.rpl> [--seconds N] [--trace TICKS] [--set Key=Value ...]
+          map [climb|gym]
+              Print a level as ASCII (# solid, = one-way, ^ spikes). Default: climb.
+          bot-boss <out.rpl> [--level climb|gym] [--seconds N] [--trace TICKS] [--set Key=Value ...]
               Fight the test boss from the boss-gate belay with the test bot (base moves and basic shot only)
-              and save its inputs as a replay.
+              and save its inputs as a replay. Default level: climb.
+          bot-climb <out.rpl> [--trace TICKS]
+              Climb from Base Camp to the boss gate and fight the Test Ram. Saves the inputs as a replay.
         """);
 }
 
@@ -172,11 +175,13 @@ static int RunBossBot(string[] args)
     var tuning = ParseSets(list);
     int seconds = int.Parse(Opt(list, "--seconds", "120"));
     long every = long.Parse(Opt(list, "--trace", "60"));
-    var start = FxVec.FromPx(155 * Fx.TilePx, 19 * Fx.TilePx);
-    var level = Gym.Build();
+    string levelId = Opt(list, "--level", Climb.LevelId);
+    var level = Level.ById(levelId);
+    var gate = level.Spawns.Last(s => s.Kind == SpawnKind.Belay);
+    var start = FxVec.FromPx(gate.X, gate.Y);
     level.Start = start;
     var w = new World(level, tuning.Clone());
-    var recorder = new ReplayRecorder(Gym.LevelId, tuning, start);
+    var recorder = new ReplayRecorder(level.Id, tuning, start);
     var bot = new BossBot();
     long stopAt = seconds * World.SimHz;
     while (w.Tick < stopAt)
@@ -189,7 +194,7 @@ static int RunBossBot(string[] args)
         if (w.Events.HasFlag(SimEvents.BossDefeated)) stopAt = Math.Min(stopAt, w.Tick + 60);
     }
     var replay = recorder.Replay;
-    replay.Comments.Add("Test boss fight by the CLI boss bot (redline bot-boss): base moves and the basic shot only.");
+    replay.Comments.Add($"Test boss fight by the CLI boss bot (redline bot-boss) on {level.Id}: base moves and the basic shot only.");
     foreach (var kv in Replay.CaptureExpectations(w)) replay.Expectations[kv.Key] = kv.Value;
     replay.Save(args[0]);
     PrintSummary(w);
@@ -197,8 +202,38 @@ static int RunBossBot(string[] args)
     return 0;
 }
 
-static int Map()
+static int RunClimbBot(string[] args)
 {
-    Console.Write(Gym.Build().ToAscii());
+    var list = args.ToList();
+    long every = long.Parse(Opt(list, "--trace", "60"));
+    var tuning = new Tuning();
+    var level = Climb.Build();
+    var w = new World(level, tuning.Clone());
+    var recorder = new ReplayRecorder(Climb.LevelId, tuning);
+    var bot = new ClimbBot();
+    int stopAt = 60 * 180;
+    while (w.Tick < stopAt)
+    {
+        var input = bot.Next(w);
+        recorder.Record(input);
+        w.Step(input);
+        if (w.Tick % every == 0 || (w.Events & (SimEvents.PlayerDied | SimEvents.Belay | SimEvents.BelayLost | SimEvents.BossDefeated | SimEvents.RoomChanged)) != 0)
+            Console.WriteLine($"{w.Tick,6} x={Px(w.Player.X),7} y={Px(w.Player.Y),7} room={w.Room} goal={bot.Goal} in={input} g={(w.Player.Grounded ? 1 : 0)} hp={w.Player.Hp} deaths={w.Player.Deaths} lit={w.LitBelays} {w.Events}");
+        if (w.BossDefeats > 0) stopAt = (int)Math.Min(stopAt, w.Tick + 30);
+        if (w.Player.Deaths > 8) break;
+    }
+    var replay = recorder.Replay;
+    replay.Comments.Add("Greybox climb by the CLI climb bot (redline bot-climb): Base Camp to the Test Ram.");
+    foreach (var kv in Replay.CaptureExpectations(w)) replay.Expectations[kv.Key] = kv.Value;
+    replay.Save(args[0]);
+    PrintSummary(w);
+    Console.WriteLine($"wrote {args[0]} ({replay.TickCount} ticks) boss={bot.FightingBoss}");
+    return w.BossDefeats > 0 ? 0 : 1;
+}
+
+static int Map(string[] args)
+{
+    string id = args.Length > 0 ? args[0] : Climb.LevelId;
+    Console.Write(Level.ById(id).ToAscii());
     return 0;
 }

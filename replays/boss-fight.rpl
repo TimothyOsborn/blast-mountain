@@ -623,7 +623,7 @@ input 151 0
 expect boss_defeats 1
 expect boss_hp 0
 expect deaths 0
-expect hash 6eee28a1668cd44d
+expect hash dd69c6054c13c358
 expect hits_taken 1
 expect hp 5
 expect kills 0

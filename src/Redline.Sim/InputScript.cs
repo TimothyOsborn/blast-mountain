@@ -35,6 +35,7 @@ public static class InputScript
             if (hash >= 0) line = line[..hash].Trim();
             if (line.Length == 0) continue;
             var parts = line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+            if (parts[0] == "level") continue;
             if (parts[0] == "start")
             {
                 start = FxVec.FromPx(int.Parse(parts[1], CultureInfo.InvariantCulture), int.Parse(parts[2], CultureInfo.InvariantCulture));
@@ -78,11 +79,25 @@ public static class InputScript
         return relative ? previous + value : value;
     }
 
-    public static Replay ToReplay(string text, Tuning? tuning = null, string levelId = Gym.LevelId)
+    public static Replay ToReplay(string text, Tuning? tuning = null, string? levelId = null)
     {
-        var replay = new Replay { LevelId = levelId, InitialTuning = (tuning ?? new Tuning()).Clone() };
+        var replay = new Replay { LevelId = levelId ?? LevelIdIn(text), InitialTuning = (tuning ?? new Tuning()).Clone() };
         replay.Frames.AddRange(Compile(text, out var start));
         replay.Start = start;
         return replay;
+    }
+
+    /// <summary>Optional "level &lt;id&gt;" line. Scripts without one still play on the gym, so old scripts stay valid.</summary>
+    public static string LevelIdIn(string text)
+    {
+        foreach (var raw in text.Split('\n'))
+        {
+            var line = raw.Trim();
+            int hash = line.IndexOf('#');
+            if (hash >= 0) line = line[..hash].Trim();
+            if (line.StartsWith("level ", StringComparison.Ordinal))
+                return line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)[1];
+        }
+        return Gym.LevelId;
     }
 }

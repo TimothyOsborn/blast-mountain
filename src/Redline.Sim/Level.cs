@@ -118,8 +118,11 @@ public sealed class Level
 
     public FxRect PixelBounds => new(0, 0, Width * Fx.Tile, Height * Fx.Tile);
 
+    public const string DefaultId = Climb.LevelId;
+
     public static Level ById(string id) => id switch
     {
+        Climb.LevelId => Climb.Build(),
         Gym.LevelId => Gym.Build(),
         _ => throw new ArgumentException($"Unknown level '{id}'."),
     };

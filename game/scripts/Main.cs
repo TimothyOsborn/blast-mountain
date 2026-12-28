@@ -19,7 +19,8 @@ namespace Redline.Game;
 ///   --play-replay FILES    start by playing replays (comma-separated plays them in order)
 ///   --loop-replay          restart the playlist when it ends
 ///   --quit-after-playlist  quit once the playlist has finished (for Movie Maker captures)
-///   --room N               start live play in gym room N (0 start, 1 wall shaft, 2 combat, 3 boss gate, 4 slopes)
+///   --level climb|gym      climb is the playable greybox (default). gym keeps the M0 movement gym.
+///   --room N               start in a named room of the current level
 ///   --replay-dir DIR       where F6 saves replays (default user://replays)
 ///   --tuning FILE          load tuning overrides (Key=Value lines)
 ///   --default-tuning       ignore saved user tuning
@@ -32,7 +33,17 @@ public partial class Main : Node
 
     private enum RunMode { Live, Playback }
 
-    private static readonly (string Name, FxVec? Start)[] RoomStarts =
+    private static readonly (string Name, FxVec? Start)[] ClimbStarts =
+    {
+        ("BASE CAMP", null),
+        ("JUNCTION", FxVec.FromPx(8 * 16, Climb.JunctionFloor * 16)),
+        ("PRECISION", FxVec.FromPx(57 * 16, 56 * 16)),
+        ("COMBAT", FxVec.FromPx(46 * 16, Climb.CombatFloor * 16)),
+        ("BOSS GATE", FxVec.FromPx(68 * 16, Climb.BossFloor * 16)),
+        ("CATCH", FxVec.FromPx(50 * 16, Climb.CampFloor * 16)),
+    };
+
+    private static readonly (string Name, FxVec? Start)[] GymStarts =
     {
         ("RUN AND JUMP", null),
         ("WALL SHAFT", FxVec.FromPx(1040, 672)),
@@ -54,6 +65,8 @@ public partial class Main : Node
     private bool _loopReplay;
     private bool _quitAfterPlaylist;
     private int _roomStart;
+    private string _levelId = Level.DefaultId;
+    private (string Name, FxVec? Start)[] _roomStarts = ClimbStarts;
 
     private double _accumulator;
     private InputFrame _lastInput;
@@ -103,7 +116,9 @@ public partial class Main : Node
         _replayDir = ArgValue(args, "--replay-dir") ?? _replayDir;
         _loopReplay = args.Contains("--loop-replay");
         _quitAfterPlaylist = args.Contains("--quit-after-playlist");
-        if (int.TryParse(ArgValue(args, "--room"), out int room)) _roomStart = Math.Clamp(room, 0, RoomStarts.Length - 1);
+        string? levelArg = ArgValue(args, "--level");
+        if (levelArg == Gym.LevelId) { _levelId = Gym.LevelId; _roomStarts = GymStarts; }
+        if (int.TryParse(ArgValue(args, "--room"), out int room)) _roomStart = Math.Clamp(room, 0, _roomStarts.Length - 1);
 
         if (!args.Contains("--default-tuning") && Godot.FileAccess.FileExists(UserTuningPath))
             LoadTuningFile(ProjectSettings.GlobalizePath(UserTuningPath), _baseTuning);
@@ -191,15 +206,15 @@ public partial class Main : Node
         _mode = RunMode.Live;
         _player = null;
         _playingReplay = null;
-        var level = Level.ById(Gym.LevelId);
-        var start = RoomStarts[_roomStart].Start;
+        var level = Level.ById(_levelId);
+        var start = _roomStarts[_roomStart].Start;
         if (start is { } s) level.Start = s;
         _world = new World(level, _baseTuning.Clone());
         _recorder = new ReplayRecorder(level.Id, _world.Tuning, start);
-        _recorder.Replay.Comments.Add($"Recorded live in Redline Apex M0 on {DateTime.Now:yyyy-MM-dd HH:mm}");
+        _recorder.Replay.Comments.Add($"Recorded live in Redline Apex on {DateTime.Now:yyyy-MM-dd HH:mm}");
         AttachWorld();
         _hud.Tag = "";
-        _hud.Toast(RoomStarts[_roomStart].Name);
+        _hud.Toast(_roomStarts[_roomStart].Name);
         _tuningPanel.Refresh(_world.Tuning);
         _tuningPanel.SetEditable(true);
     }
@@ -312,6 +327,7 @@ public partial class Main : Node
         if ((e & SimEvents.BossAwake) != 0) _hud.Toast("TEST RAM", 100);
         if ((e & SimEvents.BossDefeated) != 0) _hud.Toast("BOSS DOWN", 180);
         if ((e & SimEvents.Belay) != 0 && _world.Tick > 2) _hud.Toast("BELAY SET", 60);
+        if ((e & SimEvents.BelayLost) != 0) _hud.Toast("BELAY LOST", 50);
         if ((e & SimEvents.PlayerDied) != 0)
             GD.Print($"[event] t={_world.Tick / (double)World.SimHz:0.00}s died at x={_world.Player.X >> Fx.Shift} y={_world.Player.Y >> Fx.Shift}");
     }
@@ -397,7 +413,7 @@ public partial class Main : Node
         if (Input.IsActionJustPressed(GameInput.NextRoom))
         {
             _playlist.Clear();
-            _roomStart = (_roomStart + 1) % RoomStarts.Length;
+            _roomStart = (_roomStart + 1) % _roomStarts.Length;
             StartLive();
         }
         if (Input.IsActionJustPressed(GameInput.SaveReplay) && _mode == RunMode.Live) SaveReplay();
