@@ -1,9 +1,11 @@
+using System;
+
 namespace Redline.Sim;
 
 /// <summary>
 /// Swept AABB-versus-tile collision in subpixels, one axis at a time. A move stops flush against the first blocking
 /// tile edge along the sweep, so nothing tunnels at any speed. One-way tiles block only downward moves that start
-/// at or above their top edge.
+/// at or above their top edge. Slope tiles never block the box; <see cref="FeetFloor"/> puts the feet on them.
 /// </summary>
 public static class TileCollision
 {
@@ -108,7 +110,70 @@ public static class TileCollision
         return false;
     }
 
-    public static bool SolidAt(Level level, int subX, int subY) => level.At(subX >> TileShift, subY >> TileShift) == Tile.Solid;
+    /// <summary>True if the point is inside a solid tile or below a slope's surface (shots stop there).</summary>
+    public static bool SolidAt(Level level, int subX, int subY)
+    {
+        var t = level.At(subX >> TileShift, subY >> TileShift);
+        if (t == Tile.Solid) return true;
+        return Tiles.IsSlope(t) && (subY & (Fx.Tile - 1)) >= Tiles.SlopeDepth(t, subX & (Fx.Tile - 1));
+    }
+
+    /// <summary>
+    /// Finds the floor under a feet point (bottom-centre) for slope handling. In order:
+    /// a slope surface at or above the feet, at most one tile up (the feet are on or inside the slope);
+    /// a slope surface at most <paramref name="reach"/> below (stay on a slope while walking down it);
+    /// when <paramref name="fromSlope"/>, a flat solid or one-way top at most <paramref name="reach"/> above or below
+    /// (step off either end of a slope without a bump or an airborne tick).
+    /// </summary>
+    public static bool FeetFloor(Level level, int x, int y, int reach, bool fromSlope, out int floorY, out bool onSlope)
+    {
+        int cx = x >> TileShift, lx = x & (Fx.Tile - 1);
+        int feetRow = (y - 1) >> TileShift;
+        for (int r = feetRow; r >= feetRow - 1; r--)
+        {
+            var t = level.At(cx, r);
+            if (!Tiles.IsSlope(t)) continue;
+            int surface = r * Fx.Tile + Tiles.SlopeDepth(t, lx);
+            if (surface <= y && (r == feetRow || y - surface < Fx.Tile))
+            {
+                floorY = surface;
+                onSlope = true;
+                return true;
+            }
+        }
+        if (reach > 0)
+        {
+            for (int r = y >> TileShift; r <= (y + reach) >> TileShift; r++)
+            {
+                var t = level.At(cx, r);
+                if (!Tiles.IsSlope(t)) continue;
+                int surface = r * Fx.Tile + Tiles.SlopeDepth(t, lx);
+                if (surface >= y && surface - y <= reach)
+                {
+                    floorY = surface;
+                    onSlope = true;
+                    return true;
+                }
+            }
+        }
+        if (fromSlope && reach > 0)
+        {
+            for (int r = (y - reach) >> TileShift; r <= (y + reach) >> TileShift; r++)
+            {
+                var t = level.At(cx, r);
+                int top = r * Fx.Tile;
+                if ((t == Tile.Solid || t == Tile.OneWay) && level.At(cx, r - 1) != Tile.Solid && Math.Abs(top - y) <= reach)
+                {
+                    floorY = top;
+                    onSlope = false;
+                    return true;
+                }
+            }
+        }
+        floorY = y;
+        onSlope = false;
+        return false;
+    }
 
     private static bool ColumnBlocked(Level level, int c, int top, int bottom)
     {
@@ -129,7 +194,8 @@ public static class TileCollision
         for (int c = left; c <= right; c++)
         {
             var t = level.At(c, r);
-            if (t == Tile.Solid || (oneWay && t == Tile.OneWay)) return true;
+            // A top covered by a slope is not a floor: landing there would leave the feet hovering above the slope.
+            if ((t == Tile.Solid || (oneWay && t == Tile.OneWay)) && !Tiles.IsSlope(level.At(c, r - 1))) return true;
         }
         return false;
     }

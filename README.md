@@ -27,7 +27,7 @@ godot --path game                       # or open game/project.godot in the Godo
 Useful options go after `--`:
 
 ```bash
-godot --path game -- --room 3                       # start at the boss gate (0 start, 1 wall shaft, 2 combat, 3 boss gate)
+godot --path game -- --room 3                       # start at the boss gate (0 start, 1 wall shaft, 2 combat, 3 boss gate, 4 slopes)
 godot --path game -- --play-replay ../replays/boss-fight.rpl
 godot --path game -- --play-replay ../replays/movement-tour.rpl,../replays/combat-run.rpl --loop-replay
 godot --path game -- --default-tuning               # ignore your saved tuning
@@ -65,7 +65,7 @@ Debug keys:
 | F2 | Debug overlay (state, position, velocity, HP, input) and the controls line |
 | F3 | Hitbox view: collision box (blue), hurtbox (green), enemy hurtboxes (yellow) and hitboxes (red), shots, spike hazard boxes |
 | F5 / Back | Restart the current room start |
-| F9 | Restart at the next room start (start, wall shaft, combat, boss gate) |
+| F9 | Restart at the next room start (start, wall shaft, combat, boss gate, slopes) |
 | F6 | Save the current run as a replay (to `user://replays`) |
 | F7 | Play the last saved replay |
 
@@ -84,7 +84,13 @@ The level is one map of five rooms. The camera locks to the room Piton is in and
    - Scrap volley: raises its cannon, then fires 3 shots alternating low and high (5 shots below a quarter HP).
    It gets faster below half HP and rests less below a quarter. Every hit gives it a short flash in which it shrugs
    off shots, so the fight lasts long enough to learn the pattern.
-5. **Fall-back**: under the combat room. Falling in costs time, not progress.
+5. **Fall-back**: under the combat room. Falling in costs time, not progress. It also has the slope strip: a
+   45 degree hill with a plateau, a 22.5 degree way down, a V valley and a small 22.5 degree hill.
+
+Slopes are floors only, backed by solid rock. Piton keeps the same horizontal speed on them (running, dashing and
+dash-jumping), stays on the ground going down them without hopping, steps onto flat ground at either end without a
+bump, and can stand, jump and land anywhere on them. Shots stop at the slope surface. Walkers treat a slope as a
+ledge, so enemies stay on flat ground.
 
 Fairness rules from the GDD are built in: every enemy attack has a telegraph of at least 20 frames and every boss
 attack at least 30 (the tuning panel cannot go lower); enemies only act while Piton is in their room; re-entering a
@@ -164,7 +170,7 @@ self-test, the CLI, the tests layout and CI. None of the Wheel-bot physics was k
 ## Replays, tests and the CLI
 
 ```bash
-dotnet test tests/Redline.Sim.Tests                         # 56 tests incl. replay regression
+dotnet test tests/Redline.Sim.Tests                         # 71 tests incl. replay regression
 dotnet run --project tools/Redline.Cli -- verify replays/*.rpl
 dotnet run --project tools/Redline.Cli -- run replays/scripts/movement-tour.txt --trace 30
 dotnet run --project tools/Redline.Cli -- record replays/scripts/combat-run.txt replays/combat-run.rpl
@@ -191,7 +197,7 @@ builds the Godot project, imports it, and runs the in-engine replay check and th
 | Fixed-point 60 Hz simulation | Done |
 | Run, jump, dash, dash-jump, wall-slide, wall-jump | Done |
 | Charge blaster | Replaced on purpose by a basic shot behind `IWeapon` while the blaster is redesigned |
-| Tile collision | Done for solid, one-way and spike tiles. **Slopes are not in yet** |
+| Tile collision | Done: solid, one-way, spike, and 45 and 22.5 degree slopes |
 | Room camera | Done |
 | Pixel-perfect 640 x 360 integer-scaled view | Done |
 | Greybox movement gym with placeholder pixel sprites | Done |

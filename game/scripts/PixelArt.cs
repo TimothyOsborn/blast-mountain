@@ -76,6 +76,7 @@ public static class PixelArt
     public static Sprite[] Boss = null!;        // idle, ram windup, hop windup, volley windup, stunned
     public static Sprite Pellet = null!, Bullet = null!, Bomb = null!, Scrap = null!, Shockwave = null!;
     private static Image _rock = null!, _rockTop = null!, _girder = null!, _spike = null!;
+    private static readonly Dictionary<Tile, Image> _slopes = new();
     public static ImageTexture BelayOff = null!, BelayOn = null!;
     public static ImageTexture Backdrop = null!, FarRidge = null!, NearRidge = null!;
     private static bool _built;
@@ -103,6 +104,7 @@ public static class PixelArt
         _rockTop = DrawRock(true);
         _girder = DrawGirder();
         _spike = DrawSpike();
+        for (var t = Tile.SlopeUp; t <= Tile.GentleDownLow; t++) _slopes[t] = DrawSlope(t);
         BelayOff = Tex(DrawBelay(false));
         BelayOn = Tex(DrawBelay(true));
         Backdrop = Tex(DrawBackdrop());
@@ -426,6 +428,22 @@ public static class PixelArt
         return img;
     }
 
+    /// <summary>Rock below the slope's surface line, with the same top band as a flat ledge; clear above it.</summary>
+    private static Image DrawSlope(Tile t)
+    {
+        var img = New(16, 16);
+        for (int x = 0; x < 16; x++)
+        {
+            int surface = Tiles.SlopeDepth(t, x * Fx.One + Fx.One / 2) / Fx.One;
+            for (int y = surface; y < 16; y++)
+            {
+                int d = y - surface;
+                img.SetPixel(x, y, d < 2 ? new Color("6b5a4a") : d == 2 ? new Color("4a4038") : _rock.GetPixel(x, y));
+            }
+        }
+        return img;
+    }
+
     private static Image DrawGirder()
     {
         var img = New(16, 16);
@@ -515,9 +533,11 @@ public static class PixelArt
             {
                 var src = level.At(tx, ty) switch
                 {
-                    Tile.Solid => ty > 0 && level.At(tx, ty - 1) != Tile.Solid ? _rockTop : _rock,
+                    Tile.Solid => ty > 0 && level.At(tx, ty - 1) is var above && above != Tile.Solid && !Tiles.IsSlope(above)
+                        ? _rockTop : _rock,
                     Tile.OneWay => _girder,
                     Tile.Spike => _spike,
+                    var t when Tiles.IsSlope(t) => _slopes[t],
                     _ => null,
                 };
                 if (src != null) img.BlendRect(src, rect, new Vector2I(tx * tp, ty * tp));
