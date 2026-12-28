@@ -57,16 +57,17 @@ public partial class BotView : Node2D
         // Back arm (behind torso).
         DrawArm(T, -0.10, 0.22, bailed ? -2.6 + flail : -0.5, BodyDark);
 
-        // Torso: rounded capsule from hip to chest.
-        var hip = T(0, -0.30);
-        var chest = T(0, 0.24);
-        DrawLine(hip, chest, Body, 0.42f * ppm, true);
-        DrawCircle(hip, 0.21f * ppm, Body);
-        DrawCircle(chest, 0.21f * ppm, Body);
-        DrawLine(T(0.06, -0.20), T(0.06, 0.18), BodyDark, 0.08f * ppm, true); // chest plate seam
-        DrawCircle(T(-0.10, 0.02), 0.06f * ppm, Rust);                          // power cell
+        // Torso drawn exactly over its two colliders (hip and chest circles) so what you see is what collides.
+        float ppmF = ppm;
+        var hip = T(WheelBotGeometry.HipLocal.X, WheelBotGeometry.HipLocal.Y);
+        var chest = T(WheelBotGeometry.ChestLocal.X, WheelBotGeometry.ChestLocal.Y);
+        DrawLine(hip, chest, Body, 2f * (float)WheelBotGeometry.HipRadius * ppmF, true);
+        DrawCircle(hip, (float)WheelBotGeometry.HipRadius * ppmF, Body);
+        DrawCircle(chest, (float)WheelBotGeometry.ChestRadius * ppmF, Body);
+        DrawLine(T(0.07, -0.30), T(0.07, 0.20), BodyDark, 0.07f * ppmF, true); // chest plate seam
+        DrawCircle(T(-0.09, -0.02), 0.06f * ppmF, Rust);                          // power cell
         // Neck.
-        DrawLine(T(0.02, 0.36), T(0.04, 0.46), Rim, 0.08f * ppm, true);
+        DrawLine(T(0.02, 0.30), T(0.04, 0.40), Rim, 0.08f * ppmF, true);
 
         // Head: the only weak point.
         var head = T(WheelBotGeometry.HeadLocal.X, WheelBotGeometry.HeadLocal.Y);

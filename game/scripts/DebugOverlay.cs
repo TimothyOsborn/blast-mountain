@@ -19,7 +19,7 @@ public partial class DebugOverlay : Control
         MouseFilter = MouseFilterEnum.Ignore;
 
         var panel = new PanelContainer { Position = new Vector2(10, 10), MouseFilter = MouseFilterEnum.Ignore };
-        var style = new StyleBoxFlat { BgColor = new Color(0.03f, 0.05f, 0.07f, 0.72f) };
+        var style = new StyleBoxFlat { BgColor = new Color(0.03f, 0.05f, 0.07f, 0.9f) };
         style.SetContentMarginAll(8);
         panel.AddThemeStyleboxOverride("panel", style);
         AddChild(panel);
