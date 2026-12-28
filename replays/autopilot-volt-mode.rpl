@@ -1,0 +1,418 @@
+redline-replay 1
+# Keyboard-only test autopilot using Elasto Mania style volts (LeanMode=1). Regenerate: redline autopilot <file> --set LeanMode=1
+level test_climb
+sim_hz 240
+tuning Gravity 7.5
+tuning WheelMass 6
+tuning TorsoMass 12
+tuning MotorTorque 48
+tuning MotorMaxSpeed 12
+tuning MotorReactionScale 0.3
+tuning BrakeTorque 30
+tuning ReverseTorque 14
+tuning ReverseMaxSpeed 1.6
+tuning RollingResistance 0.35
+tuning AirDrag 0.03
+tuning LeanMode 1
+tuning LeanTorque 44
+tuning AirLeanScale 1
+tuning VoltImpulse 2.4
+tuning VoltCooldown 0.35
+tuning GyroStiffness 120
+tuning GyroDamping 20
+tuning GyroMaxTorque 60
+tuning WheelFriction 1.6
+tuning BodyFriction 0.5
+tuning Restitution 0.05
+tuning SuspensionStiffness 2200
+tuning SuspensionDamping 110
+tuning SuspensionTravel 0.14
+tuning JointStiffness 24000
+tuning JointDamping 380
+tuning HeadHitSpeed 0
+tuning BailRestSpeed 0.4
+tuning BailRestTime 0.8
+tuning RebootTorque 140
+tuning RebootTimeout 2.5
+tuning HeadGraceTime 0.6
+tuning FallReportHeight 3
+tuning TurnCooldown 0.25
+input 9 255 0 0 0
+input 74 255 0 127 0
+input 44 0 0 127 0
+input 40 255 0 127 0
+input 18 0 0 127 0
+input 26 255 0 127 0
+input 13 0 0 127 0
+input 22 255 0 127 0
+input 13 0 0 127 0
+input 31 255 0 127 0
+input 13 0 0 127 0
+input 20 255 0 127 0
+input 13 0 0 127 0
+input 13 255 0 127 0
+input 13 0 0 127 0
+input 13 255 0 127 0
+input 54 0 0 127 0
+input 113 0 0 0 0
+input 13 255 0 0 0
+input 98 0 0 0 0
+input 13 255 0 0 0
+input 97 0 0 0 0
+input 13 255 0 0 0
+input 33 0 0 0 0
+input 13 255 0 0 0
+input 13 0 0 0 0
+input 13 255 0 0 0
+input 13 0 0 0 0
+input 11 255 0 0 0
+input 6 255 0 127 0
+input 7 0 0 127 0
+input 6 0 0 0 0
+input 13 255 0 0 0
+input 16 0 0 0 0
+input 13 255 0 0 0
+input 14 0 0 0 0
+input 13 255 0 0 0
+input 14 0 0 0 0
+input 12 255 0 0 0
+input 1 255 0 127 0
+input 12 0 0 127 0
+input 1 0 0 0 0
+input 13 255 0 0 0
+input 13 0 0 0 0
+input 13 255 0 0 0
+input 15 0 0 0 0
+input 13 255 0 0 0
+input 14 0 0 0 0
+input 13 255 0 0 0
+input 13 0 0 127 0
+input 13 255 0 0 0
+input 13 0 0 0 0
+input 13 255 0 0 0
+input 14 0 0 0 0
+input 13 255 0 0 0
+input 14 0 0 0 0
+input 12 255 0 0 0
+input 1 255 0 127 0
+input 12 0 0 127 0
+input 1 0 0 0 0
+input 13 255 0 0 0
+input 13 0 0 0 0
+input 13 255 0 0 0
+input 14 0 0 0 0
+input 13 255 0 0 0
+input 14 0 0 0 0
+input 12 255 0 0 0
+input 1 255 0 127 0
+input 12 0 0 127 0
+input 1 0 0 0 0
+input 13 255 0 0 0
+input 13 0 0 0 0
+input 13 255 0 0 0
+input 14 0 0 0 0
+input 13 255 0 0 0
+input 14 0 0 0 0
+input 12 255 0 0 0
+input 1 255 0 127 0
+input 12 0 0 127 0
+input 1 0 0 0 0
+input 13 255 0 0 0
+input 13 0 0 0 0
+input 13 255 0 0 0
+input 14 0 0 0 0
+input 13 255 0 0 0
+input 13 0 0 0 0
+input 11 255 0 0 0
+input 6 255 0 127 0
+input 7 0 0 127 0
+input 6 0 0 0 0
+input 13 255 0 0 0
+input 14 0 0 0 0
+input 13 255 0 0 0
+input 15 0 0 0 0
+input 13 255 0 0 0
+input 14 0 0 0 0
+input 11 255 0 0 0
+input 6 255 0 127 0
+input 7 0 0 127 0
+input 6 0 0 0 0
+input 13 255 0 0 0
+input 15 0 0 0 0
+input 13 255 0 0 0
+input 55 0 0 0 0
+input 13 0 0 -127 0
+input 103 0 0 0 0
+input 1 255 0 0 0
+input 43 255 0 -127 0
+input 31 255 0 0 0
+input 13 255 0 127 0
+input 68 0 0 127 0
+input 7 255 0 127 0
+input 44 255 0 0 0
+input 13 255 0 127 0
+input 13 255 0 0 0
+input 18 255 0 -127 0
+input 3 255 0 0 0
+input 10 0 0 0 0
+input 52 0 0 127 0
+input 13 255 0 127 0
+input 13 0 0 127 0
+input 13 255 0 0 0
+input 13 255 0 -127 0
+input 13 255 0 0 0
+input 50 255 0 127 0
+input 91 0 0 127 0
+input 3 0 0 0 0
+input 37 255 0 0 0
+input 13 255 0 127 0
+input 32 255 0 0 0
+input 3 255 0 127 0
+input 14 0 0 127 0
+input 13 255 0 127 0
+input 20 0 0 127 0
+input 13 255 0 127 0
+input 25 0 0 127 0
+input 13 255 0 127 0
+input 4 0 0 127 0
+input 9 0 0 0 0
+input 4 255 0 0 0
+input 13 255 0 -127 0
+input 13 255 0 0 0
+input 51 255 0 127 0
+input 86 0 0 127 0
+input 13 255 0 127 0
+input 15 0 0 127 0
+input 13 255 0 127 0
+input 23 0 0 127 0
+input 13 255 0 127 0
+input 13 0 0 127 0
+input 13 255 0 127 0
+input 13 0 0 127 0
+input 13 255 0 127 0
+input 31 0 0 127 0
+input 13 255 0 127 0
+input 130 0 0 127 0
+input 5 255 0 127 0
+input 22 255 0 0 0
+input 13 255 0 127 0
+input 1 255 0 0 0
+input 13 0 0 0 0
+input 13 255 0 0 0
+input 82 0 0 0 0
+input 2 0 0 127 0
+input 11 255 0 127 0
+input 2 255 0 0 0
+input 20 0 0 0 0
+input 77 0 0 127 0
+input 4 0 0 0 0
+input 10 255 0 0 0
+input 6 255 0 127 0
+input 7 0 0 127 0
+input 6 0 0 0 0
+input 13 255 0 0 0
+input 100 0 0 0 0
+input 13 0 0 127 0
+input 30 0 0 0 0
+input 16 0 0 127 0
+input 316 0 0 0 0
+input 13 255 0 0 0
+input 51 0 0 0 0
+input 12 255 0 0 0
+input 1 255 0 127 0
+input 12 0 0 127 0
+input 33 0 0 0 0
+input 13 255 0 0 0
+input 64 0 0 0 0
+input 13 255 0 0 0
+input 54 0 0 0 0
+input 12 255 0 0 0
+input 1 255 0 127 0
+input 12 0 0 127 0
+input 47 0 0 0 0
+input 13 255 0 0 0
+input 64 0 0 0 0
+input 13 255 0 0 0
+input 51 0 0 0 0
+input 11 255 0 0 0
+input 2 255 0 127 0
+input 11 0 0 127 0
+input 46 0 0 0 0
+input 13 255 0 0 0
+input 63 0 0 0 0
+input 13 255 0 0 0
+input 52 0 0 0 0
+input 11 255 0 0 0
+input 2 255 0 127 0
+input 11 0 0 127 0
+input 47 0 0 0 0
+input 13 255 0 0 0
+input 63 0 0 0 0
+input 13 255 0 0 0
+input 52 0 0 0 0
+input 11 255 0 0 0
+input 2 255 0 127 0
+input 11 0 0 127 0
+input 47 0 0 0 0
+input 13 255 0 0 0
+input 62 0 0 0 0
+input 13 255 0 0 0
+input 34 0 0 0 0
+input 1059 255 0 127 0
+input 231 0 0 127 0
+input 118 255 0 127 0
+input 14 0 0 127 0
+input 79 255 0 127 0
+input 13 0 0 127 0
+input 60 255 0 127 0
+input 169 0 0 127 0
+input 75 0 0 0 0
+input 1 255 0 0 0
+input 894 255 0 -127 0
+input 13 255 0 0 0
+input 91 255 0 127 0
+input 302 0 0 127 0
+input 13 255 0 0 0
+input 89 255 0 127 0
+input 30 0 0 127 0
+input 43 255 0 127 0
+input 13 0 0 127 0
+input 31 255 0 127 0
+input 13 0 0 127 0
+input 45 255 0 127 0
+input 13 0 0 127 0
+input 14 255 0 127 0
+input 13 0 0 127 0
+input 13 255 0 127 0
+input 13 0 0 127 0
+input 13 255 0 127 0
+input 33 0 0 127 0
+input 13 255 0 127 0
+input 27 0 0 127 0
+input 34 0 0 0 0
+input 13 255 0 0 0
+input 59 0 0 0 0
+input 13 255 0 0 0
+input 47 0 0 0 0
+input 13 255 0 0 0
+input 40 0 0 0 0
+input 13 255 0 0 0
+input 37 0 0 0 0
+input 12 255 0 0 0
+input 1 255 0 127 0
+input 12 0 0 127 0
+input 1 0 0 0 0
+input 13 255 0 0 0
+input 65 0 0 0 0
+input 13 255 0 0 0
+input 44 0 0 0 0
+input 13 255 0 0 0
+input 37 0 0 0 0
+input 13 255 0 0 0
+input 13 0 0 127 0
+input 13 255 0 0 0
+input 62 0 0 0 0
+input 13 255 0 0 0
+input 100 0 0 0 0
+input 13 255 0 0 0
+input 91 0 0 0 0
+input 13 255 0 0 0
+input 102 0 0 0 0
+input 13 255 0 0 0
+input 100 0 0 0 0
+input 26 0 255 -127 0
+input 13 0 0 -127 0
+input 13 0 255 -127 0
+input 233 0 0 -127 0
+input 1641 255 0 -127 0
+input 13 255 0 0 0
+input 95 255 0 127 0
+input 296 0 0 127 0
+input 2 0 0 0 0
+input 11 255 0 0 0
+input 13 255 0 127 0
+input 13 255 0 0 0
+input 61 255 0 127 0
+input 35 0 0 127 0
+input 41 255 0 127 0
+input 14 0 0 127 0
+input 26 255 0 127 0
+input 13 0 0 127 0
+input 35 255 0 127 0
+input 13 0 0 127 0
+input 28 255 0 127 0
+input 13 0 0 127 0
+input 13 255 0 127 0
+input 13 0 0 127 0
+input 13 255 0 127 0
+input 34 0 0 127 0
+input 13 255 0 127 0
+input 34 0 0 127 0
+input 98 0 0 0 0
+input 13 255 0 0 0
+input 13 0 0 0 0
+input 13 255 0 0 0
+input 13 0 0 0 0
+input 13 255 0 0 0
+input 13 0 0 0 0
+input 13 255 0 0 0
+input 13 0 0 0 0
+input 9 255 0 0 0
+input 10 255 0 127 0
+input 3 0 0 127 0
+input 10 0 0 0 0
+input 13 255 0 0 0
+input 13 0 0 0 0
+input 10 255 0 0 0
+input 82 255 0 -127 0
+input 61 255 0 0 0
+input 13 255 0 127 0
+input 60 255 0 0 0
+input 29 255 0 127 0
+input 20 0 0 -127 0
+input 13 255 0 -127 0
+input 13 0 0 -127 0
+input 121 255 0 -127 0
+input 444 255 0 0 0
+input 766 255 0 127 0
+input 55 0 0 127 0
+input 69 255 0 127 0
+input 13 0 0 127 0
+input 18 255 0 127 0
+input 13 0 0 127 0
+input 14 255 0 127 0
+input 13 0 0 127 0
+input 23 255 0 127 0
+input 66 0 0 127 0
+input 16 0 0 0 0
+input 7 255 0 0 0
+input 6 255 0 127 0
+input 7 0 0 127 0
+input 182 0 0 0 0
+input 13 255 0 0 0
+input 77 0 0 0 0
+input 12 255 0 0 0
+input 1 255 0 127 0
+input 12 0 0 127 0
+input 81 0 0 0 0
+input 27 0 0 127 0
+input 1 255 0 127 0
+input 13 255 0 0 0
+input 25 255 0 -127 0
+input 23 255 0 0 0
+input 13 255 0 127 0
+input 13 255 0 0 0
+input 1241 255 0 127 0
+input 14 0 0 127 0
+input 13 0 255 127 0
+input 58 0 0 127 0
+input 464 0 0 0 0
+expect bails 2
+expect falls 0
+expect hash 959245a5fb3a95b2
+expect mode Riding
+expect summit_tick 16283
+expect tick 16763
+expect tilt_deg -0.7187
+expect wheel_x 148.802489
+expect wheel_y 22.649984
