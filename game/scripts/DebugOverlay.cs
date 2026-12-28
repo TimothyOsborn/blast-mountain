@@ -83,7 +83,7 @@ public partial class DebugOverlay : Control
         var p = w.Player;
         var room = w.Room >= 0 && w.Room < w.Level.Rooms.Count ? w.Level.Rooms[w.Room].Name : "-";
         var sb = new StringBuilder();
-        sb.AppendLine($"REDLINE APEX  M0 Piton prototype   {status}");
+        sb.AppendLine($"REDLINE APEX  {w.Level.Id} greybox   {status}");
         sb.AppendLine($"FPS {Engine.GetFramesPerSecond(),3:0}  sim {World.SimHz} Hz  tick {w.Tick}  view 640x360 x{scale}");
         sb.AppendLine($"State {p.State,-9} {(p.Grounded ? p.OnSlope ? "SLOPE " : "GROUND" : "AIR   ")}  facing {(p.Facing > 0 ? "->" : "<-")}  wall {p.WallDir,2}");
         sb.AppendLine($"Pos {p.X / (double)Fx.One,7:0.00},{p.Y / (double)Fx.One,7:0.00} px  vel {p.Vx / (double)Fx.One,5:0.00},{p.Vy / (double)Fx.One,5:0.00} px/f");

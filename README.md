@@ -1,7 +1,8 @@
-# Redline Apex: M0 movement and shooting feel prototype
+# Redline Apex: playable climb greybox
 
-A Mega Man X-style precision action platformer with rage-game stakes. This is milestone **M0** from the game design
-document (v2.0): a fresh Godot 4 .NET project that tests how Piton moves and shoots.
+A Mega Man X-style precision action platformer with rage-game stakes. The default level is a short vertical greybox:
+Base Camp, a spine, one junction belay, one spur, and a boss gate. The M0 movement gym is still available with
+`--level gym`.
 
 It contains:
 
@@ -9,7 +10,8 @@ It contains:
 - Piton's run, variable jump, dash, dash-jump, wall-slide and wall-jump, with HP, knockback, invulnerability,
   instant-kill spikes and belay respawns;
 - the Redline heat blaster behind a swappable weapon interface: heat as power, a red band, overheat lockout, a perfect-vent blast, and recoil on red-band shots;
-- a greybox movement gym with 3 test enemies and a test boss (the Test Ram);
+- a playable climb, plus the M0 greybox movement gym, 3 test enemies and the Test Ram;
+- falls with no damage, belays that light on touch and go dark if you fall below them, and death back to the highest lit belay;
 - live tuning, a debug overlay, a hitbox view, replays, a CLI and headless regression tests.
 
 All art is placeholder pixel art generated in code. The game renders at 640 x 360 and is shown at a whole-number scale.
@@ -27,7 +29,9 @@ godot --path game                       # or open game/project.godot in the Godo
 Useful options go after `--`:
 
 ```bash
-godot --path game -- --room 3                       # start at the boss gate (0 start, 1 wall shaft, 2 combat, 3 boss gate, 4 slopes)
+godot --path game -- --room 4                       # climb rooms: 0 camp, 1 junction, 2 precision, 3 combat, 4 boss gate, 5 catch
+godot --path game -- --level gym --room 3           # M0 gym boss gate
+godot --path game -- --play-replay ../replays/climb-ascent.rpl
 godot --path game -- --play-replay ../replays/boss-fight.rpl
 godot --path game -- --play-replay ../replays/movement-tour.rpl,../replays/combat-run.rpl --loop-replay
 godot --path game -- --default-tuning               # ignore your saved tuning
@@ -39,7 +43,7 @@ The demo video was rendered with Godot's Movie Maker mode, which renders every f
 
 ```bash
 godot --path game --resolution 1280x720 --write-movie demo.avi --fixed-fps 60 -- --no-overlay \
-  --play-replay ../replays/movement-tour.rpl,../replays/combat-run.rpl,../replays/boss-fight.rpl --quit-after-playlist
+  --play-replay ../replays/climb-ascent.rpl --quit-after-playlist
 ```
 
 ## Controls
@@ -69,13 +73,27 @@ Debug keys:
 | F2 | Debug overlay (state, position, velocity, HP, input) and the controls line |
 | F3 | Hitbox view: collision box (blue), hurtbox (green), enemy hurtboxes (yellow) and hitboxes (red), shots, spike hazard boxes |
 | F5 / Back | Restart the current room start |
-| F9 | Restart at the next room start (start, wall shaft, combat, boss gate, slopes) |
+| F9 | Restart at the next room start (climb: camp, junction, precision, combat, boss gate, catch) |
 | F6 | Save the current run as a replay (to `user://replays`) |
 | F7 | Play the last saved replay |
 
+## The climb
+
+The default level is one vertical map. The camera locks to the room Piton is in. A missed jump drops into the room below. Falls deal no damage.
+
+1. **Base Camp**: the start belay and a short zig-zag up into the spine.
+2. **Spine**: stacked ledges. Missing a jump drops one ledge, a short cost. Stepping right off the lip drops the long channel back to camp.
+3. **Junction**: the spur belay. Cross the bridge over the long drop to enter the spur.
+4. **Precision**: 3-tile ledge steps, a wall you can slide, and a dash-jump onto a visible landing. An Overclock chip sits on the last ledge. The right edge is the costly pitch down the shaft to the catch beside camp.
+5. **Combat**: walker, turret and flyer, plus a Coolant canister. The right edge drops the same costly pitch.
+6. **Boss gate**: a belay and the Test Ram. Death here returns to this belay while it stays lit.
+7. **Catch**: the bottom of the costly pitch, with the slope strip, and a walk back to camp.
+
+Belays light on touch and go dark once Piton's feet are more than 24 px below them. Death respawns at the highest lit belay with full HP and resets enemies. There are no lives and no game over. Overclock, Coolant and Hot Streak are lost on death or when you fall below the belay where they were gained.
+
 ## The gym
 
-The level is one map of five rooms. The camera locks to the room Piton is in and scrolls between rooms.
+`--level gym` loads the M0 movement gym: one map of five rooms. The camera locks to the room Piton is in and scrolls between rooms.
 
 1. **Run and jump**: steps of 1, 2 and 3 tiles (a full jump clears 3), a 3-tile spike pit (run-jump), a 6-tile spike
    pit (dash-jump), and one-way girders.
@@ -176,12 +194,13 @@ self-test, the CLI, the tests layout and CI. None of the Wheel-bot physics was k
 ## Replays, tests and the CLI
 
 ```bash
-dotnet test tests/Redline.Sim.Tests                         # 86 tests incl. replay regression
+dotnet test tests/Redline.Sim.Tests                         # unit tests and replay regression
 dotnet run --project tools/Redline.Cli -- verify replays/*.rpl
 dotnet run --project tools/Redline.Cli -- run replays/scripts/movement-tour.txt --trace 30
 dotnet run --project tools/Redline.Cli -- record replays/scripts/combat-run.txt replays/combat-run.rpl
-dotnet run --project tools/Redline.Cli -- bot-boss replays/boss-fight.rpl    # a scripted bot fights the boss
-dotnet run --project tools/Redline.Cli -- map                                # the gym as ASCII
+dotnet run --project tools/Redline.Cli -- bot-climb replays/climb-ascent.rpl  # camp to the Test Ram
+dotnet run --project tools/Redline.Cli -- bot-boss replays/boss-fight.rpl    # gym boss fight; add --level climb for the gate
+dotnet run --project tools/Redline.Cli -- map                                # the climb as ASCII; `map gym` for the gym
 godot --headless --path game -- --verify-replays ../replays                  # same check inside Godot
 godot --headless --path game -- --input-selftest                             # keyboard and gamepad bindings
 ```
@@ -194,6 +213,10 @@ intended change to the simulation, rebake the expectations with `redline rebake 
 
 CI runs the tests and the CLI check on Linux and Windows (the same replays must give the same hashes on both), then
 builds the Godot project, imports it, and runs the in-engine replay check and the input self-test headless.
+
+## Greybox status
+
+The climb is a one-sitting greybox for play decisions, not the Steam demo. It uses placeholder art, the existing Test Ram rather than Ramjaw, and no air dash, second weapon, narrator or audio. The M0 gym remains the feel lab.
 
 ## M0 status
 

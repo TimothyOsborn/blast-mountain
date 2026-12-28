@@ -23,6 +23,7 @@ public enum SimEvents : uint
     BossSlam = 1 << 13,
     BossDefeated = 1 << 14,
     Belay = 1 << 15,
+    BelayLost = 1 << 25,
     RoomChanged = 1 << 16,
     ShotBlocked = 1 << 17,
     Overheat = 1 << 18,
@@ -55,8 +56,13 @@ public sealed class World
     public long Tick { get; private set; }
     public SimEvents Events;
     public int Room { get; private set; } = -1;
+    /// <summary>Bit i is set while belay i is lit. A belay lights on touch and goes dark if Piton falls below it.</summary>
+    public int LitBelays { get; private set; }
+    /// <summary>Index of the highest lit belay, or -1. Death respawns here.</summary>
     public int LitBelay { get; private set; } = -1;
     public FxVec RespawnPoint { get; private set; }
+
+    public bool IsBelayLit(int i) => i >= 0 && i < Belays.Count && (LitBelays & (1 << i)) != 0;
     public int EnemiesKilled, BossDefeats, ShotsHit;
 
     public World(Level level, Tuning tuning, Arsenal? arsenal = null)
@@ -86,6 +92,7 @@ public sealed class World
         foreach (var e in Enemies) e.Reset(tuning);
         Room = level.RoomIndexAt(Player.X, Player.Y - 1);
         CheckBelays();
+        RefreshRespawn();
     }
 
     public void Step(InputFrame input)
@@ -147,6 +154,9 @@ public sealed class World
 
     public void RespawnPlayer()
     {
+        // Darken belays from the death position first, so a death below a belay cannot keep it.
+        DarkenBelaysBelow(Player.Y);
+        RefreshRespawn();
         Player.Spawn(RespawnPoint, Tuning);
         Arsenal.Reset();
         // Temporary upgrades are lost on death. Taken pickups stay taken.
@@ -221,16 +231,49 @@ public sealed class World
 
     private void CheckBelays()
     {
-        if (Player.Dead) return;
+        if (!Player.Dead)
+        {
+            for (int i = 0; i < Belays.Count; i++)
+            {
+                if (IsBelayLit(i)) continue;
+                var area = FxRect.FromFoot(Belays[i].X * Fx.One, Belays[i].Y * Fx.One, 16, 40);
+                if (!area.Overlaps(Player.Box)) continue;
+                LitBelays |= 1 << i;
+                Events |= SimEvents.Belay;
+            }
+        }
+        DarkenBelaysBelow(Player.Y);
+        RefreshRespawn();
+    }
+
+    /// <summary>A lit belay goes dark once Piton's feet are more than 24 px below it.</summary>
+    private void DarkenBelaysBelow(int feetY)
+    {
         for (int i = 0; i < Belays.Count; i++)
         {
-            if (i == LitBelay) continue;
-            var area = FxRect.FromFoot(Belays[i].X * Fx.One, Belays[i].Y * Fx.One, 16, 40);
-            if (!area.Overlaps(Player.Box)) continue;
-            LitBelay = i;
-            RespawnPoint = new FxVec(Belays[i].X * Fx.One, Belays[i].Y * Fx.One);
-            Events |= SimEvents.Belay;
+            if (!IsBelayLit(i)) continue;
+            if (feetY <= Belays[i].Y * Fx.One + Fx.Px(24)) continue;
+            LitBelays &= ~(1 << i);
+            Events |= SimEvents.BelayLost;
         }
+    }
+
+    /// <summary>Death returns to the highest lit belay. With none lit, the level start.</summary>
+    private void RefreshRespawn()
+    {
+        int best = -1;
+        int bestY = int.MaxValue;
+        for (int i = 0; i < Belays.Count; i++)
+        {
+            if (!IsBelayLit(i)) continue;
+            if (Belays[i].Y >= bestY) continue;
+            best = i;
+            bestY = Belays[i].Y;
+        }
+        LitBelay = best;
+        RespawnPoint = best >= 0
+            ? new FxVec(Belays[best].X * Fx.One, Belays[best].Y * Fx.One)
+            : Level.Start;
     }
 
     private void CheckPickups()
@@ -293,7 +336,7 @@ public sealed class World
         var h = new StateHasher();
         h.Add(Level.Id);
         Tuning.AddTo(ref h);
-        h.Add(Tick); h.Add(Room); h.Add(LitBelay); h.Add(RespawnPoint);
+        h.Add(Tick); h.Add(Room); h.Add(LitBelays); h.Add(LitBelay); h.Add(RespawnPoint);
         h.Add(EnemiesKilled); h.Add(BossDefeats); h.Add(ShotsHit);
         Player.AddTo(ref h);
         Arsenal.AddTo(ref h);

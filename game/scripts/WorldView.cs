@@ -229,7 +229,7 @@ public partial class WorldView : Node2D
         for (int i = 0; i < World.Belays.Count; i++)
         {
             var b = World.Belays[i];
-            var tex = i == World.LitBelay ? PixelArt.BelayOn : PixelArt.BelayOff;
+            var tex = World.IsBelayLit(i) ? PixelArt.BelayOn : PixelArt.BelayOff;
             DrawTexture(tex, new Vector2(b.X - 5, b.Y - 34));
         }
     }

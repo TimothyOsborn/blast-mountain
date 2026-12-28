@@ -16,10 +16,13 @@ public sealed class BossBot
         var p = w.Player;
         var boss = w.Boss!;
         var b = Buttons.None;
-        int floor = 19 * Fx.Tile;
+        var room = w.Level.Rooms[boss.Room];
+        int floor = boss.Spawn.Y * Fx.One;
+        int enterX = (room.X + 8) * Fx.Tile;
 
         if (p.Dead || boss.State == Boss.Defeated) return InputFrame.Idle;
-        if (boss.State == Boss.Dormant || p.X < 168 * Fx.Tile && boss.State == Boss.Intro) return new InputFrame(Buttons.Right);
+        if (boss.State == Boss.Dormant || boss.State == Boss.Intro && Math.Abs(p.X - boss.X) > Fx.Px(80))
+            return new InputFrame(p.X < boss.X ? Buttons.Right : Buttons.Left);
 
         int toBoss = Math.Sign(boss.X - p.X);
         int gap = Math.Abs(boss.X - p.X) - Fx.Px(Boss.WidthPx / 2 + Player.HurtWidthPx / 2);
@@ -42,7 +45,7 @@ public sealed class BossBot
                 if (_escapeDir == 0)
                 {
                     int target = boss.HopTargetX;
-                    int arenaMid = 180 * Fx.Tile;
+                    int arenaMid = (room.X + room.W / 2) * Fx.Tile;
                     _escapeDir = p.X < arenaMid ? 1 : -1;
                     if (Math.Abs(p.X - target) > Fx.Px(56)) _escapeDir = 0;
                 }
@@ -54,8 +57,8 @@ public sealed class BossBot
                 // Between attacks, keep away from the walls so a ram can be jumped and a hop outrun.
                 if (boss.State is Boss.Ready or Boss.Stunned or Boss.HopWindup or Boss.VolleyWindup)
                 {
-                    if (p.X < 167 * Fx.Tile) move = 1;
-                    else if (p.X > 193 * Fx.Tile) move = -1;
+                    if (p.X < (room.X + 7) * Fx.Tile) move = 1;
+                    else if (p.X > (room.X + room.W - 7) * Fx.Tile) move = -1;
                 }
                 break;
         }
