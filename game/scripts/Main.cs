@@ -223,6 +223,7 @@ public partial class Main : Node
 
     private void StartLive(bool resume = false)
     {
+        _hud.Paused = false;
         _mode = RunMode.Live;
         _player = null;
         _playingReplay = null;
@@ -232,12 +233,20 @@ public partial class Main : Node
         _world = new World(level, _baseTuning.Clone());
         _recorder = new ReplayRecorder(level.Id, _world.Tuning, start);
         _recorder.Replay.Comments.Add($"Recorded live in Redline Apex on {DateTime.Now:yyyy-MM-dd HH:mm}");
-        string toast = _roomStarts[_roomStart].Name;
+        string toast = _world.IsClimb ? "" : _roomStarts[_roomStart].Name;
         if (resume && File.Exists(_slot))
         {
             try
             {
                 (_world, _recorder) = ReplayRecorder.ResumeClimb(_slot);
+                if (_recorder.Replay.LegacyVentTiming && _baseTuning.HeldVentWindow != 0)
+                {
+                    _world.Tuning.HeldVentWindow = _baseTuning.HeldVentWindow;
+                    _recorder.RecordTuningChange(_world.Tick, nameof(Tuning.HeldVentWindow), _world.Tuning.HeldVentWindow);
+                }
+                // Don't spend the player's remaining airtime or telegraph while
+                // the window is still appearing. A safe idle camp needs no prompt.
+                _hud.Paused = _world.Room != 0 || !_world.Player.Grounded;
                 toast = "CLIMB RESUMED";
             }
             catch (Exception ex)
@@ -249,7 +258,8 @@ public partial class Main : Node
         }
         AttachWorld();
         _hud.Tag = "";
-        _hud.Toast(toast);
+        _hud.Practice = !_saveLive && _world.IsClimb;
+        _hud.Toast(toast, toast.Length == 0 ? 0 : 120);
         _tuningPanel.Refresh(_world.Tuning);
         _tuningPanel.SetEditable(true);
     }
@@ -267,6 +277,7 @@ public partial class Main : Node
             _playbackDone = false;
             _recorder = null;
             AttachWorld();
+            _hud.Practice = false;
             string name = Path.GetFileNameWithoutExtension(path);
             _hud.Tag = "REPLAY " + name.ToUpperInvariant();
             _hud.Toast(name.ToUpperInvariant().Replace('-', ' '), 90);
@@ -290,12 +301,21 @@ public partial class Main : Node
         _lastRoom = _world.Room;
         _camera = CameraTarget();
         _cameraBlend = 0;
+        PresentFrame();
     }
 
     // ------------------------------------------------------------------ frame loop
 
     private double _fpsLogClock;
     private bool _fpsLog;
+
+    public override void _Notification(int what)
+    {
+        if (what != NotificationApplicationFocusOut || _hud == null || _mode != RunMode.Live || _hud.Paused) return;
+        _hud.Paused = true;
+        Autosave();
+        _hud.QueueRedraw();
+    }
 
     public override void _Process(double delta)
     {
@@ -305,7 +325,8 @@ public partial class Main : Node
             if (_hud.Paused) Autosave();
             _hud.QueueRedraw();
         }
-        if (_hud.Paused) return;
+        if (_hud.Paused && !Input.IsActionJustPressed(GameInput.NextRoom) && !Input.IsActionJustPressed(GameInput.Restart))
+            return;
         HandleDebugKeys();
         if (_fpsLog && (_fpsLogClock += delta) >= 2)
         {
@@ -338,9 +359,15 @@ public partial class Main : Node
                 break;
             }
             OnTick();
+            if (_hud.Paused) { _accumulator = 0; break; }
         }
 
         UpdateCamera();
+        PresentFrame();
+    }
+
+    private void PresentFrame()
+    {
         _view.Camera = _camera;
         _view.Position = -_camera;
         _backdrop.Camera = _camera;
@@ -360,7 +387,10 @@ public partial class Main : Node
         var e = _world.Events;
         if ((e & SimEvents.RoomChanged) != 0 || _world.Room != _lastRoom)
         {
-            if (_lastRoom >= 0)
+            if (_world.IsClimb && _lastRoom >= 0 && ((_world.Events & SimEvents.Respawned) != 0 ||
+                _world.Level.Rooms[_lastRoom].X == _world.Level.Rooms[_world.Room].X))
+                _cameraBlend = 0;
+            else if (_lastRoom >= 0)
             {
                 _cameraFrom = _camera;
                 _cameraBlend = CameraBlendTicks;
@@ -375,6 +405,11 @@ public partial class Main : Node
         if ((e & SimEvents.BossDefeated) != 0) _hud.Toast(_world.IsClimb ? "RAMJAW DOWN - PLOW CHARGE UNLOCKED" : "BOSS DOWN", 140);
         if ((e & SimEvents.Belay) != 0 && _world.Tick > 2) _hud.Toast("BELAY SET", 60);
         if ((e & SimEvents.BelayLost) != 0) _hud.Toast("BELAY LOST", 50);
+        if ((e & SimEvents.Respawned) != 0 && _world.IsClimb)
+        {
+            _hud.Toast(_world.Room == 7 ? "RETRY - MOVE LEFT TO ENGAGE" : "BACK AT " + _world.Level.Rooms[_world.Room].Name.ToUpperInvariant(), 105);
+            if (_hud.Practice && _world.Room == 6) _hud.Paused = true;
+        }
         if ((e & SimEvents.PlayerDied) != 0)
             GD.Print($"[event] t={_world.Tick / (double)World.SimHz:0.00}s died at x={_world.Player.X >> Fx.Shift} y={_world.Player.Y >> Fx.Shift}");
     }
@@ -391,6 +426,21 @@ public partial class Main : Node
             int rx = r.X * Fx.TilePx, ry = r.Y * Fx.TilePx, rw = r.W * Fx.TilePx, rh = r.H * Fx.TilePx;
             x = rw <= ViewW ? rx + (rw - ViewW) / 2 : Math.Clamp(x, rx, rx + rw - ViewW);
             y = rh <= ViewH ? ry + (rh - ViewH) / 2 : Math.Clamp(y, ry, ry + rh - ViewH);
+            if (_world.IsClimb)
+            {
+                // Preview the next ledge before the feet cross a vertical seam.
+                // Use the same blend on either side so a missed jump can't
+                // restart a full-screen pan. Keep the combat floor in frame.
+                int feet = p.Y >> Fx.Shift;
+                const int above = 56, below = 112;
+                int seam = feet - ry <= below ? ry : ry + rh;
+                if (seam > 0 && seam < Climb.Height * Fx.TilePx &&
+                    feet >= seam - above && feet <= seam + below)
+                {
+                    float t = (feet - seam + above) / (float)(above + below);
+                    y = seam - ViewH + (int)Math.Round(ViewH * t * t * (3 - 2 * t));
+                }
+            }
         }
         return new Vector2I(x, y);
     }

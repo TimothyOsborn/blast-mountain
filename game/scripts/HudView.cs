@@ -8,6 +8,7 @@ public partial class HudView : Node2D
 {
     public World World = null!;
     public bool Paused;
+    public bool Practice;
     public string Tag = "";
     public InputFrame Input;
     private string _toast = "";
@@ -79,12 +80,17 @@ public partial class HudView : Node2D
         DrawRect(new Rect2(gx, gy + gh - fill, gw, fill), fillColor);
         int needle = gy + gh - fill;
         DrawRect(new Rect2(gx - 3, needle, gw + 6, 1), PixelArt.PlayerShotCore);
-        if (heat.Locked)
-            PixelArt.DrawText(this, "LOCK", new Vector2I(gx + 12, gy + 18), PixelArt.SpikeRed);
-        else if (perfect)
-            PixelArt.DrawText(this, "VENT", new Vector2I(gx + 12, gy + 4), PixelArt.Hazard);
+        if (heat.Locked || perfect || heat.InRed(t) && heat.Overclock == 0)
+        {
+            int tenths = (heat.Overheat + 5) / 6;
+            string warning = heat.Locked ? $"LOCK {tenths / 10}.{tenths % 10}"
+                : perfect ? "VENT NOW" : "HOT";
+            DrawRect(new Rect2(gx + 10, gy, PixelArt.TextWidth(warning, 2) + 8, 16), PixelArt.Outline);
+            PixelArt.DrawText(this, warning, new Vector2I(gx + 14, gy + 3),
+                perfect ? PixelArt.Hazard : PixelArt.OrangeLight, 2);
+        }
         string status = w.Arsenal.Current.Name.ToUpperInvariant();
-        if (p.DoubleJump) status += p.AirJumpUsed ? "  X1" : "  X2";
+        if (p.DoubleJump) status += p.AirJumpUsed ? "  AIR USED" : "  AIR READY";
         if (heat.Streak > 0) status += $"  STREAK {heat.Streak}";
         if (heat.Overclock > 0) status += $"  OC {(heat.Overclock + 59) / 60}";
         if (heat.CoolantStored) status += "  COOLANT";
@@ -92,11 +98,14 @@ public partial class HudView : Node2D
         if (w.WavesLocked) room = $"WAVE {w.Wave} OF 2";
         string height = w.IsClimb ? $"{Climb.CampFloor - p.Y / Fx.Tile}M  " : "";
         DrawRect(new Rect2(0, 0, 640, 16), PixelArt.Outline);
+        string progress = $"{room}  {height}DEATHS {p.Deaths}";
+        if (PixelArt.TextWidth(status + progress, 2) > 614)
+            status = status.Replace("REDLINE BLASTER", "BLASTER").Replace("STREAK ", "S").Replace("COOLANT", "C");
         PixelArt.DrawText(this, status, new Vector2I(8, 3), PixelArt.VisorGlint, 2);
-        string progress = $"{room}   {height}DEATHS {p.Deaths}";
         PixelArt.DrawText(this, progress, new Vector2I(632 - PixelArt.TextWidth(progress, 2), 3), PixelArt.OrangeLight, 2);
+        if (Practice) PixelArt.DrawText(this, "PRACTICE", new Vector2I(30, 20), PixelArt.Hazard);
         if (w.IsClimb && w.Room == 7 && w.BossDefeats > 0)
-            Centre(w.Finished ? "BEACON LIT - CLIMB COMPLETE" : "DOUBLE JUMP TO DECK   Q/E SELECT PLOW   J RAM LEFT", 70);
+            Centre(RewardHint(w), 70);
 
         // Boss HP column, top-right, while the fight is on.
         if (w.Boss is { } b && (b.Active || b.State == Sim.Boss.Dying))
@@ -130,11 +139,27 @@ public partial class HudView : Node2D
         if (Paused)
         {
             DrawRect(new Rect2(0, 0, 640, 360), new Color(0, 0, 0, 0.7f));
-            Centre("PAUSED", 115);
+            Centre(Practice ? "PRACTICE - NO AUTOSAVE" : "PAUSED", 115);
             Centre("MOVE WASD   JUMP SPACE   DASH SHIFT   FIRE J", 153);
-            Centre("VENT U   COOLANT C   WEAPON Q/E   RESET R", 177);
+            Centre("VENT U   COOLANT C   WEAPON Q/E   BLASTER R", 177);
+            Centre("PAD A JUMP   B DASH   X FIRE   Y VENT   LB/RB WEAPON", 197);
             Centre("ESC OR START TO RESUME", 221);
         }
+    }
+
+    private static string RewardHint(World w)
+    {
+        var p = w.Player;
+        if (w.Finished) return "BEACON LIT - CLIMB COMPLETE";
+        if (!p.DoubleJump) return "COLLECT THE TWIN ARROWS ON THE FLOOR";
+        if (p.Y > 14 * Fx.Tile) return "DOUBLE JUMP ONTO THE TEAL DECK";
+        if (w.ScrapBroken) return "< REACH THE BEACON";
+        if (w.Arsenal.Current is not PlowCharge plow) return "SELECT PLOW - Q/E OR LB/RB";
+        if (w.Arsenal.Heat.Locked) return "PLOW LOCKED - LET HEAT CLEAR";
+        if (p.PlowTicks > 0) return "PLOW CHARGE";
+        if (plow.Cooldown > 0) return "PLOW RECHARGING";
+        if (p.X > 57 * Fx.Tile) return "< MOVE CLOSER TO THE SCRAP";
+        return p.X < 50 * Fx.Tile ? "FACE RIGHT AND TAP J OR X" : "FACE LEFT AND TAP J OR X";
     }
 
     private void Centre(string text, int y)

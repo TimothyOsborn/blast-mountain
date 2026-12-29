@@ -50,6 +50,7 @@ public sealed class Tuning
     public int HeatPerShot = 32;
     public int RedBandStart = 160;
     public int PerfectVentStart = 224;
+    public int HeldVentWindow = 1;
     public int CoolDelay = 12;
     public int CoolPerTick = 2;
     public int OverheatFrames = 90;
@@ -121,6 +122,7 @@ public sealed class Tuning
         new("HeatPerShot", "Heat", "Heat added by each shot.", 4, 128, 1, "", t => t.HeatPerShot, (t, v) => t.HeatPerShot = v),
         new("RedBandStart", "Heat", "At or above this heat, shots are heavy, piercing and recoil.", 16, 500, 1, "", t => t.RedBandStart, (t, v) => t.RedBandStart = v),
         new("PerfectVentStart", "Heat", "Perfect-vent window: heat at or above this, and below HeatMax.", 16, 511, 1, "", t => t.PerfectVentStart, (t, v) => t.PerfectVentStart = v),
+        new("HeldVentWindow", "Heat", "Climb: let held fire wait for the cooling delay before overheating. Fresh taps still fire immediately.", 0, 1, 1, "", t => t.HeldVentWindow, (t, v) => t.HeldVentWindow = v),
         new("CoolDelay", "Heat", "Ticks after the last shot before heat starts cooling.", 0, 60, 1, "f", t => t.CoolDelay, (t, v) => t.CoolDelay = v),
         new("CoolPerTick", "Heat", "Heat lost each tick once cooling starts.", 0, 16, 1, "", t => t.CoolPerTick, (t, v) => t.CoolPerTick = v),
         new("OverheatFrames", "Heat", "Lockout after overheating. No shooting and no recoil. GDD: about 90.", 10, 240, 1, "f", t => t.OverheatFrames, (t, v) => t.OverheatFrames = v),
@@ -166,6 +168,8 @@ public sealed class Tuning
 
     public void AddTo(ref StateHasher h)
     {
-        foreach (var p in Params) h.Add(p.Get(this));
+        // Climb-only setting: hash in AddClimbState to preserve gym and legacy hashes.
+        foreach (var p in Params)
+            if (p.Key != nameof(HeldVentWindow)) h.Add(p.Get(this));
     }
 }

@@ -31,6 +31,7 @@ tuning HeatMax 256
 tuning HeatPerShot 32
 tuning RedBandStart 160
 tuning PerfectVentStart 224
+tuning HeldVentWindow 1
 tuning CoolDelay 12
 tuning CoolPerTick 2
 tuning OverheatFrames 90
@@ -449,7 +450,7 @@ input 29 1
 expect boss_defeats 1
 expect boss_hp 0
 expect deaths 0
-expect hash 14e75aa827316baf
+expect hash 5cea703a78e1b52e
 expect hits_taken 0
 expect hp 8
 expect kills 3

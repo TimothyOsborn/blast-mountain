@@ -5,6 +5,7 @@ public sealed class PlowCharge : IWeapon
     public int Id => 2;
     public string Name => "Plow Charge";
     public int Meter => -1;
+    public int Cooldown => _cooldown;
     private int _cooldown;
     public void Reset() => _cooldown = 0;
     public void AddTo(ref StateHasher h) { h.Add(Id); h.Add(_cooldown); }
@@ -172,6 +173,7 @@ public sealed partial class World
 
     private void AddClimbState(ref StateHasher h)
     {
+        if (Tuning.HeldVentWindow != 0) h.Add(Tuning.HeldVentWindow);
         h.Add(Wave); h.Add(_descending); h.Add(ScrapBroken); h.Add(Finished);
         h.Add(CarX); h.Add(CarY); h.Add(PileTile);
         h.Add(Player.DoubleJump); h.Add(Player.AirJumpUsed);

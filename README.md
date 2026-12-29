@@ -66,7 +66,9 @@ sliding down a wall or within a few pixels of one; hold dash as well for a dash-
 
 The blaster has one heat gauge. Cool shots are pellets with no recoil, up to 3 on screen. In the red band, shots are heavy and piercing and push Piton back about half a tile (a short hop in the air). A shot that would pass the gauge overheats the blaster for about 90 frames: no shooting and no recoil. Vent (U) dumps heat; inside the highlighted window just before overheating it also fires a short-range vent blast. Coolant is stored on pickup and used with C. Overclock lasts about 10 seconds. Hot Streak builds on kills and is lost on a hit.
 
-Normal launches resume the last climb. The single `user://climb-v1.rpl` slot is replaced atomically every 120 ticks, on pause and on clean exit. It replays the input history and verifies the state hash before continuing, including in midair or mid-fight. Save cost and resume time grow with run length. Incompatible saves are preserved and trigger practice mode. Gym, replay playback, `--room`, `--tuning`, `--default-tuning`, F5 and F9 are practice/debug paths and don't overwrite progress. Relaunch normally to resume. The debug overlay starts hidden.
+In the climb, held fire waits through the cooling delay before the shot that would overheat. At default tuning that's 12 ticks (200 ms) to press Vent when **VENT NOW** appears. A fresh Shoot press still commits as soon as the normal cooldown allows. The gym keeps its original timing. **AIR READY** means you can still jump in midair; **AIR USED** clears on landing.
+
+Normal launches resume the last climb. The single `user://climb-v1.rpl` slot is replaced atomically every 120 ticks, on pause and on clean exit. It replays the input history and verifies the state hash before continuing, including in midair or mid-fight. Save cost and resume time grow with run length. Returning outside camp or midair starts paused, as does losing focus during live play. Press Esc or Start to continue. Old saves verify with their original timing before switching to the new held-fire window. Incompatible saves are preserved and trigger practice mode. Gym, replay playback, `--room`, `--tuning`, `--default-tuning`, F5 and F9 are practice/debug paths and don't overwrite progress. Relaunch normally to resume. Combat practice pauses on respawn to prevent unattended repeat deaths. The debug overlay starts hidden.
 
 Debug keys:
 
@@ -82,7 +84,7 @@ Debug keys:
 
 ## The climb
 
-The default level is one vertical map. The camera locks to the room Piton is in. A missed jump drops into the room below. Falls deal no damage.
+The default level is one vertical map. The camera previews adjoining vertical rooms as Piton approaches a boundary. Missing a jump can drop you into the room below. Falls deal no damage.
 
 1. **Base Camp**: the start belay and a short zig-zag up into the spine.
 2. **Spine**: cross each wide catch deck to reach the next offset shelf. The marked channel to the right drops all the way to camp.

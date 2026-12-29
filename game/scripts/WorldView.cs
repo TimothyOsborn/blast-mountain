@@ -210,10 +210,16 @@ public partial class WorldView : Node2D
     {
         foreach (var (x, y, text) in World.Level.Signs)
         {
-            if (x > Camera.X + 700 || x + text.Length * 4 < Camera.X - 60) continue;
-            DrawRect(new Rect2(x - 4, y - 3, PixelArt.TextWidth(text) + 7, 11), PixelArt.Outline);
-            DrawRect(new Rect2(x - 4, y - 2, 2, 9), PixelArt.Orange);
-            PixelArt.DrawText(this, text, new Vector2I(x, y), new Color("fff3d6"));
+            if (World.IsClimb && y < Climb.BossFloor * 16 && World.Boss?.State != Sim.Boss.Dormant) continue;
+            if (World.Player.DoubleJump && text == "DOUBLE JUMP") continue;
+            int scale = World.IsClimb ? 2 : 1;
+            int width = PixelArt.TextWidth(text, scale);
+            if (x > Camera.X + 640 || x + width < Camera.X || y < Camera.Y || y > Camera.Y + 360) continue;
+            int sx = World.IsClimb ? Math.Min(x, (x / 640 + 1) * 640 - width - 8) : x;
+            int height = 5 * scale + 6;
+            DrawRect(new Rect2(sx - 4, y - 3, width + 7, height), PixelArt.Outline);
+            DrawRect(new Rect2(sx - 4, y - 2, 2, height - 2), PixelArt.Orange);
+            PixelArt.DrawText(this, text, new Vector2I(sx, y), new Color("fff3d6"), scale);
         }
     }
 

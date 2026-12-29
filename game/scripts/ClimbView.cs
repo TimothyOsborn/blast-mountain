@@ -27,13 +27,14 @@ public partial class WorldView
         Rail(68, 91, 2, PixelArt.Hazard);
         if (w.Room is 4 or 5 or 8 && w.Player.X >= 60 * Fx.Tile)
         {
-            int x = 66 * 16, y = Camera.Y + 98;
-            DrawRect(new Rect2(x, y, 88, 47), PixelArt.Outline);
-            PixelArt.DrawText(this, "DROP TO CATCH", new Vector2I(x + 5, y + 5), PixelArt.Hazard);
-            PixelArt.DrawText(this, $"< CAMP   {(Climb.CampFloor * Fx.Tile - w.Player.Y) / Fx.Tile}M", new Vector2I(x + 5, y + 25), PixelArt.VisorGlint);
-            DrawRect(new Rect2(x + 4, y + 36, 80, 3), PixelArt.SteelLight);
+            // Keep the warning off the launch lip and the flight path.
+            int x = Camera.X + 36, y = Camera.Y + 270;
+            DrawRect(new Rect2(x, y, 138, 47), PixelArt.Outline);
+            PixelArt.DrawText(this, "DROP TO CATCH", new Vector2I(x + 6, y + 5), PixelArt.Hazard, 2);
+            PixelArt.DrawText(this, $"< CAMP   {(Climb.CampFloor * Fx.Tile - w.Player.Y) / Fx.Tile}M", new Vector2I(x + 6, y + 22), PixelArt.VisorGlint, 2);
+            DrawRect(new Rect2(x + 4, y + 38, 130, 3), PixelArt.SteelLight);
             for (int i = 0; i < 3; i++)
-                PixelArt.DrawText(this, "V", new Vector2I(x + 72, y + 4 + i * 10), PixelArt.Hazard);
+                PixelArt.DrawText(this, "V", new Vector2I(x + 120, y + 4 + i * 10), PixelArt.Hazard);
         }
 
         if (w.Room != 7 || w.Boss == null) return;

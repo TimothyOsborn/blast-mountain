@@ -57,7 +57,7 @@ public static class Climb
             else if (bank == 2) Ledge(l, 19, 25, row);
             else Ledge(l, 2, 28, row);
         }
-        l.Signs.Add((6 * T, 153 * T, "HOLD JUMP"));
+        l.Signs.Add((6 * T, 153 * T, "HOLD SPACE OR A"));
         l.Signs.Add((18 * T, 130 * T, "DASH ACROSS"));
         BuildJunction(l, S);
         BuildSpur(l, S);
@@ -84,6 +84,7 @@ public static class Climb
         l.Fill(38, 154, 39, CampFloor - 1, Tile.Empty); // way back from the catch
 
         l.Signs.Add((4 * T, 150 * T, "BASE CAMP"));
+        l.Signs.Add((19 * T, 156 * T, "ESC OR START - CONTROLS"));
         l.Signs.Add((8 * T, 136 * T, "SPINE: CLIMB"));
         l.Signs.Add((28 * T, 148 * T, "LONG DROP"));
     }
@@ -94,7 +95,7 @@ public static class Climb
         l.Fill(30, 92, 37, 157, Tile.Empty);           // long-drop channel beside the climb, down to camp
         l.Fill(29, 92, 29, 137, S);                    // lip so the channel is a choice, not a slip
 
-        l.Signs.Add((4 * T, 128 * T, "SHORT DROP"));
+        l.Signs.Add((4 * T, 127 * T, "SHORT DROP"));
         l.Signs.Add((30 * T, 120 * T, "LONG DROP"));
 
         l.Fill(26, 96, 27, 103, S);                    // optional wall beside the climb
@@ -191,6 +192,7 @@ public static class Climb
         l.Fill(72, 24, 76, 24, Tile.OneWay);
         l.Spawns.Add(new Spawn(SpawnKind.Boss, 54 * T, BossFloor * T, -1));
         l.Signs.Add((65 * T, 15 * T, "< ENGAGE"));
+        l.Signs.Add((51 * T, 9 * T, "HOLD J/X   VENT U/Y"));
         l.Signs.Add((51 * T, 6 * T, "RAMJAW"));
     }
 

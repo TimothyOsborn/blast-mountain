@@ -187,6 +187,13 @@ public sealed class HeatBlaster : IWeapon
         if (trigger.Pressed) _buffer = t.ShotBufferFrames + 1;
         if (!canFire || (!trigger.Held && _buffer == 0) || _cooldown > 0 || _gauge.Locked) return;
 
+        // Keep deliberate taps responsive. Auto-repeat gives the player the full
+        // cooling delay to react to the final hot shot, including a last-tick vent.
+        if (world.IsClimb && t.HeldVentWindow != 0 && _buffer == 0)
+        {
+            if ((world.Events & SimEvents.Vent) != 0) return;
+            if (_gauge.CoolWait > 0 && _gauge.InPerfectWindow(t) && _gauge.WouldOverheat(t)) return;
+        }
         if (_gauge.WouldOverheat(t))
         {
             _gauge.OverheatAt(t);

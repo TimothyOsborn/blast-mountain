@@ -220,6 +220,66 @@ public class ClimbTests
     }
 
     [Fact]
+    public void HeldFireAllowsLastTickVentWithoutRefiring()
+    {
+        var w = At(3, 158);
+        Hold(w, Buttons.Left | Buttons.Shoot, 25);
+        Assert.Equal(w.Tuning.PerfectVentStart, w.Arsenal.Heat.Heat);
+        Hold(w, Buttons.Shoot, 11);
+        Assert.True(w.Arsenal.Heat.InPerfectWindow(w.Tuning));
+        Hold(w, Buttons.Shoot | Buttons.Vent, 1);
+        Assert.True(w.Events.HasFlag(SimEvents.PerfectVent));
+        Assert.False(w.Events.HasFlag(SimEvents.Shot));
+        Assert.Equal(0, w.Arsenal.Heat.Heat);
+        Hold(w, Buttons.Shoot, 1);
+        Assert.True(w.Events.HasFlag(SimEvents.Shot));
+    }
+
+    [Theory]
+    [InlineData(0, 4)]
+    [InlineData(1, 12)]
+    public void HeldWarningStillEndsInLockout(int timing, int frames)
+    {
+        var w = At(3, 158);
+        w.Tuning.HeldVentWindow = timing;
+        Hold(w, Buttons.Left | Buttons.Shoot, 25);
+        Assert.Equal(frames, Until(w, Buttons.Shoot, x => x.Arsenal.Heat.Locked));
+    }
+
+    [Fact]
+    public void LegacyClimbVerifiesBeforeChangingTimingOnResume()
+    {
+        var replay = Replay.Load(Path.Combine(ReplayRegressionTests.ReplaysDir, "climb-ascent.rpl"));
+        string old = replay.Serialize().Replace("tuning HeldVentWindow 1\n", "");
+        var previous = Replay.Parse(old);
+        Assert.True(previous.LegacyVentTiming);
+        Assert.Equal("14e75aa827316baf", ReplayPlayer.Run(previous).ComputeStateHash().ToString("x16"));
+    }
+
+    [Fact]
+    public void UnsteppedTuningChangeCannotCorruptAnExistingSlot()
+    {
+        var path = Path.GetTempFileName();
+        try
+        {
+            var w = new World(Climb.Build(), new Tuning());
+            var recorder = new ReplayRecorder(Climb.LevelId, w.Tuning);
+            recorder.Record(InputFrame.Idle);
+            w.Step(InputFrame.Idle);
+            recorder.SaveClimb(path, w);
+            w.Tuning.HeldVentWindow = 0;
+            recorder.RecordTuningChange(w.Tick, "HeldVentWindow", 0);
+            recorder.SaveClimb(path, w);
+            Assert.Equal(1, ReplayRecorder.ResumeClimb(path).Item1.Tuning.HeldVentWindow);
+            recorder.Record(InputFrame.Idle);
+            w.Step(InputFrame.Idle);
+            recorder.SaveClimb(path, w);
+            Assert.Equal(w.ComputeStateHash(), ReplayRecorder.ResumeClimb(path).Item1.ComputeStateHash());
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
     public void ResumeAndContinueSameSlotThroughWavesAndReward()
     {
         var path = Path.GetTempFileName();
