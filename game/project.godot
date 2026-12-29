@@ -10,8 +10,8 @@ config_version=5
 
 [application]
 
-config/name="Redline Apex (M0 Piton prototype)"
-config/description="M0 movement and shooting feel prototype: 60 Hz fixed-point platformer simulation, gym level, test enemies, test boss, replays."
+config/name="Redline Apex"
+config/description="Climb the scrapyard, defeat Ramjaw and light the summit beacon."
 run/main_scene="res://scenes/Main.tscn"
 config/features=PackedStringArray("4.8", "C#", "GL Compatibility")
 

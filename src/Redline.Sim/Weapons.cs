@@ -107,7 +107,7 @@ public sealed class HeatGauge
     }
 }
 
-/// <summary>A placed Overclock or Coolant pickup. Taken stays true for the rest of the run.</summary>
+/// <summary>A placed upgrade. Temporary supplies refill on respawn.</summary>
 public sealed class Pickup
 {
     public SpawnKind Kind;
@@ -185,7 +185,7 @@ public sealed class HeatBlaster : IWeapon
         if (_cooldown > 0) _cooldown--;
         if (_buffer > 0) _buffer--;
         if (trigger.Pressed) _buffer = t.ShotBufferFrames + 1;
-        if (!canFire || _buffer == 0 || _cooldown > 0 || _gauge.Locked) return;
+        if (!canFire || (!trigger.Held && _buffer == 0) || _cooldown > 0 || _gauge.Locked) return;
 
         if (_gauge.WouldOverheat(t))
         {
@@ -281,7 +281,7 @@ public sealed class Arsenal
         var trigger = new Trigger(held, held && !_prevShoot, !held && _prevShoot, _heldTicks);
         _prevShoot = held;
 
-        bool canFire = !player.Dead && player.KnockTimer == 0;
+        bool canFire = !player.Dead && player.KnockTimer == 0 && player.PlowTicks == 0 && !gauge.Locked;
         for (int i = 0; i < Weapons.Count; i++)
             Weapons[i].Tick(world, player, i == Selected ? trigger : default, canFire && i == Selected);
     }

@@ -61,7 +61,7 @@ public sealed record Room(string Name, int X, int Y, int W, int H)
     public FxRect Bounds => new(X * Fx.Tile, Y * Fx.Tile, W * Fx.Tile, H * Fx.Tile);
 }
 
-public enum SpawnKind { Walker, Turret, Flyer, Boss, Belay, Overclock, Coolant }
+public enum SpawnKind { Walker, Turret, Flyer, Boss, Belay, Overclock, Coolant, DoubleJump }
 
 /// <summary>An entity placed in the level. (X, Y) is the bottom-centre in pixels; A and B are kind-specific.</summary>
 public sealed record Spawn(SpawnKind Kind, int X, int Y, int Facing = -1, int A = 0, int B = 0);
@@ -93,6 +93,16 @@ public sealed class Level
         if (tx < 0 || tx >= Width) return Tile.Solid;
         if (ty < 0 || ty >= Height) return Tile.Empty;
         return _tiles[ty * Width + tx];
+    }
+
+    internal Level CopyForRun()
+    {
+        var copy = new Level(Id, Width, Height) { Start = Start };
+        _tiles.CopyTo(copy._tiles, 0);
+        copy.Rooms.AddRange(Rooms);
+        copy.Spawns.AddRange(Spawns);
+        copy.Signs.AddRange(Signs);
+        return copy;
     }
 
     public void Set(int tx, int ty, Tile t)

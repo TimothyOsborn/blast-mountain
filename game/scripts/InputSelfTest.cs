@@ -98,6 +98,23 @@ public static class InputSelfTest
         Axis(JoyAxis.TriggerLeft, 0f);
 
         Check("all released", Buttons.None);
+        foreach (var (key, pad, action) in new[]
+        {
+            (Key.Space, JoyButton.A, SimEvents.Jumped),
+            (Key.Shift, JoyButton.B, SimEvents.DashStarted),
+            (Key.J, JoyButton.X, SimEvents.Shot),
+        })
+        foreach (bool usePad in new[] { false, true })
+        {
+            var world = new World(Climb.Build(), new Tuning());
+            world.Step(InputFrame.Idle);
+            if (usePad) Pad(pad, true); else KeyEvent(key, true);
+            world.Step(GameInput.Sample());
+            string test = $"{(usePad ? pad : key)} -> {action} on first sampled tick";
+            if ((world.Events & action) == 0) failures.Add(test);
+            GD.Print($"[input] {test}: {world.Events}");
+            if (usePad) Pad(pad, false); else KeyEvent(key, false);
+        }
 
         GD.Print($"[input] {(failures.Count == 0 ? "all bindings OK" : $"{failures.Count} failures")}");
         return failures.Count == 0 ? 0 : 1;

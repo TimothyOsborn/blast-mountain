@@ -161,6 +161,7 @@ public partial class WorldView : Node2D
         var w = World;
         long tick = w.Tick;
         DrawTiles();
+        if (w.IsClimb) DrawClimb();
         DrawSigns();
         DrawBelays();
         DrawPickups();
@@ -197,7 +198,8 @@ public partial class WorldView : Node2D
     {
         if (_bakedLevel != World.Level)
         {
-            _tiles = PixelArt.BakeLevel(World.Level);
+            // Live gates, piles and breakable scrap are drawn separately, including on resume.
+            _tiles = PixelArt.BakeLevel(World.IsClimb ? Climb.Build() : World.Level);
             _bakedLevel = World.Level;
         }
         var src = new Rect2(Camera.X, Camera.Y, 640, 360);
@@ -219,6 +221,15 @@ public partial class WorldView : Node2D
         foreach (var p in World.Pickups)
         {
             if (p.Taken) continue;
+            if (p.Kind == SpawnKind.DoubleJump)
+            {
+                int x = p.X >> Fx.Shift, y = p.Y >> Fx.Shift;
+                DrawRect(new Rect2(x - 8, y - 19, 16, 18), PixelArt.Outline);
+                for (int i = -5; i <= 5; i++)
+                    for (int row = 0; row < 2; row++)
+                        DrawRect(new Rect2(x + i, y - 17 + Math.Abs(i) + row * 7, 1, 3), PixelArt.VisorGlint);
+                continue;
+            }
             var tex = p.Kind == SpawnKind.Overclock ? PixelArt.Overclock : PixelArt.CoolantCan;
             DrawTexture(tex, new Vector2((p.X >> Fx.Shift) - 5, (p.Y >> Fx.Shift) - 12));
         }

@@ -38,7 +38,7 @@ public partial class Main : Node
         ("BASE CAMP", null),
         ("JUNCTION", FxVec.FromPx(8 * 16, Climb.JunctionFloor * 16)),
         ("PRECISION", FxVec.FromPx(57 * 16, 56 * 16)),
-        ("COMBAT", FxVec.FromPx(46 * 16, Climb.CombatFloor * 16)),
+        ("COMBAT", FxVec.FromPx(68 * 16, Climb.CombatFloor * 16)),
         ("BOSS GATE", FxVec.FromPx(68 * 16, Climb.BossFloor * 16)),
         ("CATCH", FxVec.FromPx(50 * 16, Climb.CampFloor * 16)),
     };
@@ -87,6 +87,9 @@ public partial class Main : Node
     private string _replayDir = "user://replays";
     private string? _lastSavedReplay;
 
+    private bool _saveLive;
+    private string _slot = "";
+    private readonly SoundBank _sounds = new();
     private const string UserTuningPath = "user://tuning.cfg";
 
     public override void _Ready()
@@ -120,15 +123,18 @@ public partial class Main : Node
         if (levelArg == Gym.LevelId) { _levelId = Gym.LevelId; _roomStarts = GymStarts; }
         if (int.TryParse(ArgValue(args, "--room"), out int room)) _roomStart = Math.Clamp(room, 0, _roomStarts.Length - 1);
 
+        _slot = ResolvePath("user://climb-v1.rpl");
+        _saveLive = _levelId == Climb.LevelId && !args.Contains("--room") &&
+            !args.Contains("--play-replay") && !args.Contains("--tuning") && !args.Contains("--default-tuning");
         if (!args.Contains("--default-tuning") && Godot.FileAccess.FileExists(UserTuningPath))
             LoadTuningFile(ProjectSettings.GlobalizePath(UserTuningPath), _baseTuning);
         string? tuningFile = ArgValue(args, "--tuning");
         if (tuningFile != null) LoadTuningFile(ResolvePath(tuningFile), _baseTuning);
 
         BuildScene();
-        if (args.Contains("--no-overlay")) _overlay.ShowDetails = false;
+        _sounds.Build(this);
         _fpsLog = args.Contains("--fps-log");
-        StartLive();
+        StartLive(resume: _saveLive);
 
         string? play = ArgValue(args, "--play-replay");
         if (play != null)
@@ -201,7 +207,21 @@ public partial class Main : Node
 
     // ------------------------------------------------------------------ run control
 
-    private void StartLive()
+    public override void _ExitTree() => Autosave();
+
+    private void Autosave()
+    {
+        if (!_saveLive || _mode != RunMode.Live || _recorder == null || _world.Tick == 0) return;
+        try { _recorder.SaveClimb(_slot, _world); }
+        catch (Exception ex)
+        {
+            _saveLive = false;
+            GD.PushWarning(ex.Message);
+            _hud.Toast("SAVE FAILED");
+        }
+    }
+
+    private void StartLive(bool resume = false)
     {
         _mode = RunMode.Live;
         _player = null;
@@ -212,9 +232,24 @@ public partial class Main : Node
         _world = new World(level, _baseTuning.Clone());
         _recorder = new ReplayRecorder(level.Id, _world.Tuning, start);
         _recorder.Replay.Comments.Add($"Recorded live in Redline Apex on {DateTime.Now:yyyy-MM-dd HH:mm}");
+        string toast = _roomStarts[_roomStart].Name;
+        if (resume && File.Exists(_slot))
+        {
+            try
+            {
+                (_world, _recorder) = ReplayRecorder.ResumeClimb(_slot);
+                toast = "CLIMB RESUMED";
+            }
+            catch (Exception ex)
+            {
+                GD.PushWarning(ex.Message);
+                _saveLive = false;
+                toast = "SAVE INCOMPATIBLE - PRACTICE";
+            }
+        }
         AttachWorld();
         _hud.Tag = "";
-        _hud.Toast(_roomStarts[_roomStart].Name);
+        _hud.Toast(toast);
         _tuningPanel.Refresh(_world.Tuning);
         _tuningPanel.SetEditable(true);
     }
@@ -264,6 +299,13 @@ public partial class Main : Node
 
     public override void _Process(double delta)
     {
+        if (Input.IsActionJustPressed(GameInput.Pause))
+        {
+            _hud.Paused = !_hud.Paused;
+            if (_hud.Paused) Autosave();
+            _hud.QueueRedraw();
+        }
+        if (_hud.Paused) return;
         HandleDebugKeys();
         if (_fpsLog && (_fpsLogClock += delta) >= 2)
         {
@@ -311,6 +353,8 @@ public partial class Main : Node
 
     private void OnTick()
     {
+        _sounds.OnTick(_world);
+        if (_saveLive && _world.Tick % 120 == 0) Autosave();
         _view.OnTick();
         _hud.OnTick();
         var e = _world.Events;
@@ -324,8 +368,11 @@ public partial class Main : Node
             _lastRoom = _world.Room;
         }
         else if (_cameraBlend > 0) _cameraBlend--;
-        if ((e & SimEvents.BossAwake) != 0) _hud.Toast("TEST RAM", 100);
-        if ((e & SimEvents.BossDefeated) != 0) _hud.Toast("BOSS DOWN", 180);
+        if ((e & SimEvents.BossAwake) != 0) _hud.Toast(_world.Boss!.Name.ToUpperInvariant(), 80);
+        if ((e & SimEvents.PlayerDied) != 0) _hud.Toast("FELL IN BATTLE - RETURNING TO BELAY", 65);
+        if ((e & SimEvents.PickupTaken) != 0 && _world.Player.DoubleJump && _world.Room is 3 or 7)
+            _hud.Toast("DOUBLE JUMP - PRESS JUMP AGAIN");
+        if ((e & SimEvents.BossDefeated) != 0) _hud.Toast(_world.IsClimb ? "RAMJAW DOWN - PLOW CHARGE UNLOCKED" : "BOSS DOWN", 140);
         if ((e & SimEvents.Belay) != 0 && _world.Tick > 2) _hud.Toast("BELAY SET", 60);
         if ((e & SimEvents.BelayLost) != 0) _hud.Toast("BELAY LOST", 50);
         if ((e & SimEvents.PlayerDied) != 0)
@@ -407,12 +454,17 @@ public partial class Main : Node
         if (Input.IsActionJustPressed(GameInput.ToggleHitboxes)) _view.ShowHitboxes = !_view.ShowHitboxes;
         if (Input.IsActionJustPressed(GameInput.Restart))
         {
+            Autosave();
+            _saveLive = false;
             _playlist.Clear();
             StartLive();
+            _hud.Toast("PRACTICE - NO AUTOSAVE");
         }
         if (Input.IsActionJustPressed(GameInput.NextRoom))
         {
             _playlist.Clear();
+            Autosave();
+            _saveLive = false;
             _roomStart = (_roomStart + 1) % _roomStarts.Length;
             StartLive();
         }
@@ -421,7 +473,7 @@ public partial class Main : Node
         {
             var path = _lastSavedReplay ?? NewestReplay();
             _playlist.Clear();
-            if (path != null) StartPlayback(path);
+            if (path != null) { Autosave(); StartPlayback(path); }
             else _overlay.ShowBanner("No saved replay yet (F6 saves)", new Color(1, 1, 1), 1.5);
         }
     }

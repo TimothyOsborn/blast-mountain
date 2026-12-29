@@ -93,6 +93,156 @@ public class ClimbTests
         Assert.Equal(Climb.LevelId, w.Level.Id);
         Assert.Equal(1, w.BossDefeats);
         Assert.Equal(0, w.Player.Deaths);
+        Assert.Equal(0, w.Player.HitsTaken);
+        Assert.Equal(3, w.EnemiesKilled);
+        Assert.True(w.Player.DoubleJump);
+        Assert.True(w.ScrapBroken && w.Finished);
+        Assert.IsType<PlowCharge>(w.Arsenal.Current);
         Assert.True(w.IsBelayLit(2));
+    }
+
+    private static World At(int x, int y)
+    {
+        var l = Climb.Build();
+        l.Start = FxVec.FromPx(x * 16, y * 16);
+        return Make(l);
+    }
+
+    [Theory]
+    [InlineData(Buttons.Left)]
+    [InlineData(Buttons.Right)]
+    public void BothShelfEndsHaveAShortCatch(Buttons direction)
+    {
+        var w = At(11, 131);
+        Assert.True(Until(w, direction, world => !world.Player.Grounded) > 0);
+        Assert.True(Until(w, direction, world => world.Player.Grounded) > 0);
+        Assert.Equal(134 * Fx.Tile, w.Player.Y);
+    }
+
+    [Fact]
+    public void WalkingThroughTheJunctionHoleDarkensItOnTheFirstStepBelow()
+    {
+        var w = At(8, 91);
+        Assert.True(w.IsBelayLit(1));
+        Hold(w, Buttons.Right, 58);
+        Assert.Equal(92 * Fx.Tile, w.Player.Y);
+        Assert.False(w.IsBelayLit(1));
+    }
+
+    [Fact]
+    public void DoubleJumpIsOncePerAirtimeAndPermanentButSuppliesRefill()
+    {
+        var w = At(21, 91);
+        Assert.True(w.Player.DoubleJump);
+        Hold(w, Buttons.Jump, 18);
+        Hold(w, Buttons.None, 1);
+        Hold(w, Buttons.Jump, 1);
+        Assert.True(w.Player.AirJumpUsed);
+        Assert.Equal(-w.Tuning.JumpSpeed, w.Player.Vy);
+        Hold(w, Buttons.None, 1);
+        Hold(w, Buttons.Jump, 1);
+        Assert.False(w.Events.HasFlag(SimEvents.Jumped));
+        foreach (var pickup in w.Pickups) pickup.Taken = true;
+        w.RespawnPlayer();
+        Assert.True(w.Player.DoubleJump);
+        Assert.False(w.Player.AirJumpUsed);
+        Assert.All(w.Pickups, p => Assert.Equal(p.Kind == SpawnKind.DoubleJump, p.Taken));
+    }
+
+    [Fact]
+    public void SafeGateWaitsForCommitThenDropsTelegraphedWreck()
+    {
+        var w = At(68, 19);
+        Hold(w, Buttons.None, 600);
+        Assert.Equal(0, w.Player.HitsTaken);
+        Assert.Equal(Boss.Dormant, w.Boss!.State);
+        Hold(w, Buttons.Left, 35);
+        Assert.True(w.Boss.Active);
+        Assert.Equal(Tile.Solid, w.Level.At(72, 19));
+        w.Boss.State = Boss.Ready;
+        w.Boss.Attacks = 2;
+        w.Boss.Timer = 1;
+        Hold(w, Buttons.None, 1);
+        Assert.Equal(Boss.VolleyWindup, w.Boss.State);
+        int target = w.Player.X;
+        Hold(w, Buttons.Right, w.Tuning.BossTelegraph);
+        Assert.Equal(target, w.CarX);
+        Assert.True(Until(w, Buttons.None, x => x.PileTile > 0) > 0);
+        Assert.Equal(Tile.OneWay, w.Level.At(w.PileTile, 17));
+        Assert.Equal(0, w.Player.HitsTaken);
+    }
+
+    [Fact]
+    public void BothWavesMustClearBeforeGateOpens()
+    {
+        var w = At(68, 42);
+        Assert.Equal(1, w.Wave);
+        Assert.Equal(Tile.Solid, w.Level.At(73, 42));
+        Assert.Equal(Tile.Solid, w.Level.At(73, 23));
+        var flyer = w.Enemies.OfType<Flyer>().Single();
+        Assert.False(flyer.Alive);
+        foreach (var e in w.Enemies.Where(e => e.Room == 6 && e.Alive)) e.TakeHit(w, 99);
+        Hold(w, Buttons.None, 1);
+        Assert.Equal(2, w.Wave);
+        Assert.True(flyer.Alive);
+        Assert.Equal(Tile.Solid, w.Level.At(73, 23));
+        flyer.TakeHit(w, 99);
+        Hold(w, Buttons.None, 1);
+        Assert.Equal(Tile.Empty, w.Level.At(73, 23));
+    }
+
+    [Fact]
+    public void PlowSpendsSharedHeatAndArmoursTheCharge()
+    {
+        var w = At(63, 42);
+        w.Arsenal.Weapons.Add(new PlowCharge());
+        w.Arsenal.Heat.Heat = 192;
+        Hold(w, Buttons.WeaponNext | Buttons.Left | Buttons.Shoot, 1);
+        Assert.Equal(0, w.Arsenal.Heat.Heat);
+        Assert.False(w.Player.Hurt(w, 2, 0));
+        Hold(w, Buttons.None, 16);
+        Assert.False(w.Enemies.OfType<Turret>().Single().Alive);
+        Assert.True(w.Player.X < 60 * Fx.Tile);
+    }
+
+    [Fact]
+    public void HeldFireRepeatsButHonoursCooldownAndLock()
+    {
+        var w = At(6, 158);
+        Hold(w, Buttons.Shoot, w.Tuning.ShotCooldown);
+        Assert.Single(w.Projectiles);
+        Hold(w, Buttons.Shoot, 1);
+        Assert.Equal(2, w.Projectiles.Count);
+        w.Arsenal.Heat.OverheatAt(w.Tuning);
+        Hold(w, Buttons.Shoot, 20);
+        Assert.True(w.Arsenal.Heat.Locked);
+        Assert.Equal(2, w.Projectiles.Count);
+    }
+
+    [Fact]
+    public void ResumeAndContinueSameSlotThroughWavesAndReward()
+    {
+        var path = Path.GetTempFileName();
+        try
+        {
+            var replay = Replay.Load(Path.Combine(ReplayRegressionTests.ReplaysDir, "climb-ascent.rpl"));
+            var w = new World(Climb.Build(), new Tuning());
+            var recorder = new ReplayRecorder(Climb.LevelId, w.Tuning);
+            foreach (var input in replay.Frames)
+            {
+                recorder.Record(input);
+                w.Step(input);
+                if (w.Tick % 500 != 0 && !w.Finished) continue;
+                recorder.SaveClimb(path, w);
+                (w, recorder) = ReplayRecorder.ResumeClimb(path);
+            }
+            Assert.True(w.Finished);
+            Assert.Equal(replay.Expectations["hash"], w.ComputeStateHash().ToString("x16"));
+            w.RespawnPlayer();
+            Assert.True(w.Finished && w.Player.DoubleJump);
+            Assert.False(w.Boss!.Alive);
+            Assert.Contains(w.Arsenal.Weapons, weapon => weapon is PlowCharge);
+        }
+        finally { File.Delete(path); }
     }
 }

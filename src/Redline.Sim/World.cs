@@ -39,7 +39,7 @@ public enum SimEvents : uint
 /// The whole deterministic simulation: one level, Piton, the arsenal, enemies and projectiles, stepped at a fixed
 /// 60 Hz with integer maths only. Same level + tuning + inputs = the same state hash, on every machine.
 /// </summary>
-public sealed class World
+public sealed partial class World
 {
     public const int SimHz = 60;
 
@@ -67,6 +67,7 @@ public sealed class World
 
     public World(Level level, Tuning tuning, Arsenal? arsenal = null)
     {
+        if (level.Id == Climb.LevelId) level = level.CopyForRun();
         Level = level;
         Tuning = tuning;
         Arsenal = arsenal ?? Arsenal.Default();
@@ -78,8 +79,9 @@ public sealed class World
                 case SpawnKind.Walker: Enemies.Add(new Walker(s, room)); break;
                 case SpawnKind.Turret: Enemies.Add(new Turret(s, room)); break;
                 case SpawnKind.Flyer: Enemies.Add(new Flyer(s, room)); break;
-                case SpawnKind.Boss: Boss = new Boss(s, room); Enemies.Add(Boss); break;
+                case SpawnKind.Boss: Boss = new Boss(s, room, IsClimb); Enemies.Add(Boss); break;
                 case SpawnKind.Belay: Belays.Add(s); break;
+                case SpawnKind.DoubleJump:
                 case SpawnKind.Overclock:
                 case SpawnKind.Coolant:
                     Pickups.Add(new Pickup { Kind = s.Kind, X = s.X * Fx.One, Y = s.Y * Fx.One });
@@ -93,6 +95,7 @@ public sealed class World
         Room = level.RoomIndexAt(Player.X, Player.Y - 1);
         CheckBelays();
         RefreshRespawn();
+        ResetClimb();
     }
 
     public void Step(InputFrame input)
@@ -100,7 +103,9 @@ public sealed class World
         Events = SimEvents.None;
         Player.Step(this, input);
         Arsenal.Tick(this, Player, input);
-        foreach (var e in Enemies) e.Step(this);
+        if (IsClimb) StepClimb();
+        foreach (var e in Enemies)
+            if (!IsClimb || e.Room == Room && (e.Room != 6 || WavesLocked)) e.Step(this);
         StepProjectiles();
         ResolveHits();
         TrackRoom();
@@ -159,10 +164,12 @@ public sealed class World
         RefreshRespawn();
         Player.Spawn(RespawnPoint, Tuning);
         Arsenal.Reset();
-        // Temporary upgrades are lost on death. Taken pickups stay taken.
+        foreach (var pickup in Pickups)
+            if (pickup.Kind != SpawnKind.DoubleJump) pickup.Taken = false;
         Projectiles.Clear();
         foreach (var e in Enemies) e.Reset(Tuning);
         Room = Level.RoomIndexAt(Player.X, Player.Y - 1);
+        ResetClimb();
         Events |= SimEvents.Respawned;
     }
 
@@ -193,6 +200,7 @@ public sealed class World
             {
                 foreach (var e in Enemies)
                 {
+                    if (IsClimb && (e.Room != Room || e.Room == 6 && !WavesLocked)) continue;
                     if (!e.Vulnerable || !e.Hurtbox.Overlaps(box)) continue;
                     ShotsHit++;
                     bool killed = e.TakeHit(this, p.Damage);
@@ -212,6 +220,7 @@ public sealed class World
         foreach (var e in Enemies)
         {
             if (!e.Alive || (e is Sim.Boss b && b.State == Sim.Boss.Dying)) continue;
+            if (IsClimb && (e.Room != Room || e.Room == 6 && !WavesLocked)) continue;
             if (e.Hitbox.Overlaps(Player.Hurtbox)) Player.Hurt(this, e.ContactDamage, e.X);
         }
     }
@@ -224,7 +233,8 @@ public sealed class World
         if (room < 0 || room == Room) return;
         Room = room;
         foreach (var e in Enemies)
-            if (e.Room == room) e.Reset(Tuning);
+            if (e.Room == room && !(IsClimb && room == 6 && Player.Y < 40 * Fx.Tile)) e.Reset(Tuning);
+        if (IsClimb && room is 6 or 7) ResetClimb();
         Projectiles.RemoveAll(p => p.Team == Team.Enemy);
         Events |= SimEvents.RoomChanged;
     }
@@ -235,7 +245,7 @@ public sealed class World
         {
             for (int i = 0; i < Belays.Count; i++)
             {
-                if (IsBelayLit(i)) continue;
+                if (IsBelayLit(i) || Player.Y > Belays[i].Y * Fx.One + BelaySlack) continue;
                 var area = FxRect.FromFoot(Belays[i].X * Fx.One, Belays[i].Y * Fx.One, 16, 40);
                 if (!area.Overlaps(Player.Box)) continue;
                 LitBelays |= 1 << i;
@@ -246,13 +256,13 @@ public sealed class World
         RefreshRespawn();
     }
 
-    /// <summary>A lit belay goes dark once Piton's feet are more than 24 px below it.</summary>
+    private int BelaySlack => IsClimb ? 0 : Fx.Px(24);
     private void DarkenBelaysBelow(int feetY)
     {
         for (int i = 0; i < Belays.Count; i++)
         {
             if (!IsBelayLit(i)) continue;
-            if (feetY <= Belays[i].Y * Fx.One + Fx.Px(24)) continue;
+            if (feetY <= Belays[i].Y * Fx.One + BelaySlack) continue;
             LitBelays &= ~(1 << i);
             Events |= SimEvents.BelayLost;
         }
@@ -286,7 +296,8 @@ public sealed class World
             if (!area.Overlaps(Player.Box)) continue;
             p.Taken = true;
             int belayY = BelayFeetY();
-            if (p.Kind == SpawnKind.Overclock)
+            if (p.Kind == SpawnKind.DoubleJump) Player.DoubleJump = true;
+            else if (p.Kind == SpawnKind.Overclock)
             {
                 Arsenal.Heat.Overclock = Tuning.OverclockFrames;
                 Arsenal.Heat.OverclockBelayY = belayY;
@@ -311,19 +322,19 @@ public sealed class World
     {
         if (Player.Dead) return;
         var heat = Arsenal.Heat;
-        if (heat.Streak > 0 && heat.StreakBelayY != int.MinValue && Player.Y > heat.StreakBelayY + Fx.Px(24))
+        if (heat.Streak > 0 && heat.StreakBelayY != int.MinValue && Player.Y > heat.StreakBelayY + BelaySlack)
         {
             heat.Streak = 0;
             heat.StreakBelayY = int.MinValue;
             Events |= SimEvents.UpgradeLost;
         }
-        if (heat.Overclock > 0 && heat.OverclockBelayY != int.MinValue && Player.Y > heat.OverclockBelayY + Fx.Px(24))
+        if (heat.Overclock > 0 && heat.OverclockBelayY != int.MinValue && Player.Y > heat.OverclockBelayY + BelaySlack)
         {
             heat.Overclock = 0;
             heat.OverclockBelayY = int.MinValue;
             Events |= SimEvents.UpgradeLost;
         }
-        if (heat.CoolantStored && heat.CoolantBelayY != int.MinValue && Player.Y > heat.CoolantBelayY + Fx.Px(24))
+        if (heat.CoolantStored && heat.CoolantBelayY != int.MinValue && Player.Y > heat.CoolantBelayY + BelaySlack)
         {
             heat.CoolantStored = false;
             heat.CoolantBelayY = int.MinValue;
@@ -346,6 +357,7 @@ public sealed class World
         foreach (var p in Projectiles) p.AddTo(ref h);
         h.Add(Pickups.Count);
         foreach (var p in Pickups) p.AddTo(ref h);
+        if (IsClimb) AddClimbState(ref h);
         return h.Value;
     }
 }

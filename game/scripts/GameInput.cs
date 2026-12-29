@@ -21,6 +21,7 @@ public static class GameInput
     public const string WeaponPrev = "weapon_prev";
     public const string WeaponNext = "weapon_next";
     public const string WeaponReset = "weapon_reset";
+    public const string Pause = "pause";
     public const string Restart = "debug_restart";
     public const string NextRoom = "debug_next_room";
     public const string SaveReplay = "save_replay";
@@ -46,6 +47,7 @@ public static class GameInput
         Add(WeaponPrev, 0.5f, K(Key.Q), B(JoyButton.LeftShoulder));
         Add(WeaponNext, 0.5f, K(Key.E), B(JoyButton.RightShoulder));
         Add(WeaponReset, 0.5f, K(Key.R));
+        Add(Pause, 0.5f, K(Key.Escape), B(JoyButton.Start));
         Add(Restart, 0.5f, K(Key.F5), B(JoyButton.Back));
         Add(NextRoom, 0.5f, K(Key.F9));
         Add(SaveReplay, 0.5f, K(Key.F6));

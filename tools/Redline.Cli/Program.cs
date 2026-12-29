@@ -51,7 +51,7 @@ static void PrintUsage()
               Fight the test boss from the boss-gate belay with the test bot (base moves and basic shot only)
               and save its inputs as a replay. Default level: climb.
           bot-climb <out.rpl> [--trace TICKS]
-              Climb from Base Camp to the boss gate and fight the Test Ram. Saves the inputs as a replay.
+              Climb from Base Camp, beat Ramjaw and break through to the beacon. Saves a replay.
         """);
 }
 
@@ -219,16 +219,16 @@ static int RunClimbBot(string[] args)
         w.Step(input);
         if (w.Tick % every == 0 || (w.Events & (SimEvents.PlayerDied | SimEvents.Belay | SimEvents.BelayLost | SimEvents.BossDefeated | SimEvents.RoomChanged)) != 0)
             Console.WriteLine($"{w.Tick,6} x={Px(w.Player.X),7} y={Px(w.Player.Y),7} room={w.Room} goal={bot.Goal} in={input} g={(w.Player.Grounded ? 1 : 0)} hp={w.Player.Hp} deaths={w.Player.Deaths} lit={w.LitBelays} {w.Events}");
-        if (w.BossDefeats > 0) stopAt = (int)Math.Min(stopAt, w.Tick + 30);
+        if (w.Finished) break;
         if (w.Player.Deaths > 8) break;
     }
     var replay = recorder.Replay;
-    replay.Comments.Add("Greybox climb by the CLI climb bot (redline bot-climb): Base Camp to the Test Ram.");
+    replay.Comments.Add("Base Camp to Ramjaw and the summit beacon (redline bot-climb).");
     foreach (var kv in Replay.CaptureExpectations(w)) replay.Expectations[kv.Key] = kv.Value;
     replay.Save(args[0]);
     PrintSummary(w);
     Console.WriteLine($"wrote {args[0]} ({replay.TickCount} ticks) boss={bot.FightingBoss}");
-    return w.BossDefeats > 0 ? 0 : 1;
+    return w.Finished ? 0 : 1;
 }
 
 static int Map(string[] args)

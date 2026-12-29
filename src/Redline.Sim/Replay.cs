@@ -216,6 +216,31 @@ public sealed class ReplayRecorder
         Replay = new Replay { LevelId = levelId, InitialTuning = initialTuning.Clone(), Start = start };
     }
 
+    private ReplayRecorder(Replay replay) => Replay = replay;
+
+    // Use the same input history for resume and F6 exports. No partial snapshot of
+    // cooldowns, moving enemies, destructible terrain or midair velocity to drift.
+    public void SaveClimb(string path, World world)
+    {
+        if (!world.IsClimb || Replay.Start != null || Replay.TickCount != world.Tick)
+            throw new InvalidOperationException("Only complete live climbs may be saved.");
+        Replay.Expectations["hash"] = world.ComputeStateHash().ToString("x16");
+        Replay.Save(path + ".tmp");
+        File.Move(path + ".tmp", path, true);
+    }
+
+    public static (World, ReplayRecorder) ResumeClimb(string path)
+    {
+        var replay = Replay.Load(path);
+        if (replay.LevelId != Climb.LevelId || replay.Start != null)
+            throw new InvalidDataException("Not a climb save.");
+        var world = ReplayPlayer.Run(replay);
+        if (!replay.Expectations.TryGetValue("hash", out var hash) || hash != world.ComputeStateHash().ToString("x16"))
+            throw new InvalidDataException("Climb save is damaged or incompatible.");
+        replay.Expectations.Clear();
+        return (world, new ReplayRecorder(replay));
+    }
+
     public void RecordTuningChange(long tick, string key, int value) =>
         Replay.TuningEvents.Add(new TuningEvent(tick, key, value));
 

@@ -38,6 +38,8 @@ public sealed class Player
     public int Deaths, HitsTaken;
     /// <summary>Ticks left of the shooting arm pose; set by weapons when they fire.</summary>
     public int ShootPose;
+    public bool DoubleJump, AirJumpUsed;
+    public int PlowTicks, PlowDamage;
 
     public FxRect Box => FxRect.FromFoot(X, Y, WidthPx, HeightPx);
     /// <summary>Smaller than the 24 x 32 sprite and the collision box: hits favour the player.</summary>
@@ -48,6 +50,8 @@ public sealed class Player
 
     public void Spawn(FxVec feet, Tuning t)
     {
+        AirJumpUsed = false;
+        PlowTicks = PlowDamage = 0;
         X = feet.X; Y = feet.Y; Vx = Vy = 0;
         Facing = 1; Grounded = OnSlope = false;
         Coyote = JumpBuffer = DashBuffer = 0;
@@ -85,7 +89,14 @@ public sealed class Player
         bool wasGrounded = Grounded;
         bool jumped = false;
 
-        if (KnockTimer > 0)
+        if (PlowTicks > 0)
+        {
+            PlowTicks--;
+            Vx = Facing * Fx.Px(5);
+            Vy = Math.Min(Vy + t.Gravity, t.MaxFallSpeed);
+            JumpBuffer = DashBuffer = 0;
+        }
+        else if (KnockTimer > 0)
         {
             KnockTimer--;
             Vx = KnockDir * t.KnockbackSpeed;
@@ -147,6 +158,14 @@ public sealed class Player
                         JumpRising = true;
                         jumped = true;
                         w.Events |= SimEvents.WallJumped;
+                    }
+                    else if (DoubleJump && !AirJumpUsed)
+                    {
+                        AirJumpUsed = true;
+                        Vy = -t.JumpSpeed;
+                        JumpBuffer = 0;
+                        JumpRising = jumped = true;
+                        w.Events |= SimEvents.Jumped;
                     }
                 }
             }
@@ -240,6 +259,7 @@ public sealed class Player
         }
         Grounded = Vy >= 0 && (footed || TileCollision.OnGround(level, box));
 
+        if (Grounded) AirJumpUsed = false;
         if (Grounded && !wasGrounded)
         {
             Vy = 0;
@@ -265,7 +285,7 @@ public sealed class Player
     /// <summary>Applies a hit from a source at <paramref name="sourceX"/>. Returns false while invulnerable.</summary>
     public bool Hurt(World w, int damage, int sourceX)
     {
-        if (Dead || Invuln > 0) return false;
+        if (Dead || Invuln > 0 || PlowTicks > 0) return false;
         var t = w.Tuning;
         Hp -= damage;
         HitsTaken++;
@@ -326,7 +346,7 @@ public sealed class Player
             : KnockTimer > 0 ? PlayerState.Hurt
             : WallDir != 0 ? PlayerState.WallSlide
             : KickTimer > 0 ? PlayerState.WallKick
-            : Dashing ? PlayerState.Dash
+            : Dashing || PlowTicks > 0 ? PlayerState.Dash
             : !Grounded ? (Vy < 0 ? PlayerState.Jump : PlayerState.Fall)
             : Vx != 0 ? PlayerState.Run
             : PlayerState.Idle;

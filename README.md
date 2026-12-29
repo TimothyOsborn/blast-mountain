@@ -1,6 +1,6 @@
-# Redline Apex: playable climb greybox
+# Redline Apex: the Scrapyard climb
 
-A Mega Man X-style precision action platformer with rage-game stakes. The default level is a short vertical greybox:
+A precision action platformer with rage-game stakes. The default level is one continuous climb:
 Base Camp, a spine, one junction belay, one spur, and a boss gate. The M0 movement gym is still available with
 `--level gym`.
 
@@ -10,11 +10,11 @@ It contains:
 - Piton's run, variable jump, dash, dash-jump, wall-slide and wall-jump, with HP, knockback, invulnerability,
   instant-kill spikes and belay respawns;
 - the Redline heat blaster behind a swappable weapon interface: heat as power, a red band, overheat lockout, a perfect-vent blast, and recoil on red-band shots;
-- a playable climb, plus the M0 greybox movement gym, 3 test enemies and the Test Ram;
+- a double-jump cache, two locked waves, Ramjaw, Plow Charge and a summit beacon, plus the original gym;
 - falls with no damage, belays that light on touch and go dark if you fall below them, and death back to the highest lit belay;
 - live tuning, a debug overlay, a hitbox view, replays, a CLI and headless regression tests.
 
-All art is placeholder pixel art generated in code. The game renders at 640 x 360 and is shown at a whole-number scale.
+The game renders at 640 x 360 and is shown at a whole-number scale. Telegraph, shot, heat, vent and fall cues are synthesised at startup.
 
 ## Run it
 
@@ -53,7 +53,8 @@ godot --path game --resolution 1280x720 --write-movie demo.avi --fixed-fps 60 --
 | Move | Arrows or WASD | D-pad or left stick (counts past half tilt) |
 | Jump (hold for higher) | Space or K | A |
 | Dash (tap for short, hold for full) | Shift or L | B or right trigger |
-| Shoot | J | X |
+| Fire (hold for repeated blaster shots, tap for Plow) | J | X |
+| Pause / resume | Esc | Start |
 | Vent | U | Y |
 | Use coolant | C | LT |
 | Previous / next weapon | Q / E | LB / RB |
@@ -64,6 +65,8 @@ sliding down a wall or within a few pixels of one; hold dash as well for a dash-
 (GDD: horizontal-only aim); while wall-sliding Piton fires away from the wall.
 
 The blaster has one heat gauge. Cool shots are pellets with no recoil, up to 3 on screen. In the red band, shots are heavy and piercing and push Piton back about half a tile (a short hop in the air). A shot that would pass the gauge overheats the blaster for about 90 frames: no shooting and no recoil. Vent (U) dumps heat; inside the highlighted window just before overheating it also fires a short-range vent blast. Coolant is stored on pickup and used with C. Overclock lasts about 10 seconds. Hot Streak builds on kills and is lost on a hit.
+
+Normal launches resume the last climb. The single `user://climb-v1.rpl` slot is replaced atomically every 120 ticks, on pause and on clean exit. It replays the input history and verifies the state hash before continuing, including in midair or mid-fight. Save cost and resume time grow with run length. Incompatible saves are preserved and trigger practice mode. Gym, replay playback, `--room`, `--tuning`, `--default-tuning`, F5 and F9 are practice/debug paths and don't overwrite progress. Relaunch normally to resume. The debug overlay starts hidden.
 
 Debug keys:
 
@@ -82,14 +85,14 @@ Debug keys:
 The default level is one vertical map. The camera locks to the room Piton is in. A missed jump drops into the room below. Falls deal no damage.
 
 1. **Base Camp**: the start belay and a short zig-zag up into the spine.
-2. **Spine**: stacked ledges. Missing a jump drops one ledge, a short cost. Stepping right off the lip drops the long channel back to camp.
-3. **Junction**: the spur belay. Cross the bridge over the long drop to enter the spur.
-4. **Precision**: 3-tile ledge steps, a wall you can slide, and a dash-jump onto a visible landing. An Overclock chip sits on the last ledge. The right edge is the costly pitch down the shaft to the catch beside camp.
-5. **Combat**: walker, turret and flyer, plus a Coolant canister. The right edge drops the same costly pitch.
-6. **Boss gate**: a belay and the Test Ram. Death here returns to this belay while it stays lit.
+2. **Spine**: cross each wide catch deck to reach the next offset shelf. The marked channel to the right drops all the way to camp.
+3. **Junction**: light the left belay, dash-jump across the hole and collect the twin chevrons. Jump again in midair once before landing. Wall kicks and hot-shot air hops don't spend this jump. Cross the high bridge to enter the spur.
+4. **Precision**: climb the ledges past Overclock, then dash-jump across six tiles to the lit landing. A double jump can recover a short launch. The shaft preview shows the distance down to Catch.
+5. **Combat**: the entrance seals behind you. Shoot the walker and turret, then jump to line up shots on the flyer. Clear both waves to open the climb. Coolant is on the left.
+6. **Boss gate**: rest at the belay; walk left to engage Ramjaw. Jump the plow, dash past the leap and leave the highlighted car lane. Climb the wreck to dodge. Victory unlocks Plow Charge and raises a deck in this same arena. If you missed the jump cache there's a spare on the floor. Double-jump onto the deck, select Plow, face left and fire to smash the scrap and reach the beacon. Plow is armoured and spends all available heat for extra damage. The arena remains playable.
 7. **Catch**: the bottom of the costly pitch, with the slope strip, and a walk back to camp.
 
-Belays light on touch and go dark once Piton's feet are more than 24 px below them. Death respawns at the highest lit belay with full HP and resets enemies. There are no lives and no game over. Overclock, Coolant and Hot Streak are lost on death or when you fall below the belay where they were gained.
+Climb belays light on touch and go dark as soon as Piton's feet drop below them. Death returns you to the highest lit belay with full HP and resets enemies and temporary supplies. There are no lives and no game over. Overclock, Coolant and Hot Streak are lost on death or when you fall below the belay where they were gained. Double jump, Plow, the boss clear and beacon progress persist.
 
 ## The gym
 
@@ -198,8 +201,8 @@ dotnet test tests/Redline.Sim.Tests                         # unit tests and rep
 dotnet run --project tools/Redline.Cli -- verify replays/*.rpl
 dotnet run --project tools/Redline.Cli -- run replays/scripts/movement-tour.txt --trace 30
 dotnet run --project tools/Redline.Cli -- record replays/scripts/combat-run.txt replays/combat-run.rpl
-dotnet run --project tools/Redline.Cli -- bot-climb replays/climb-ascent.rpl  # camp to the Test Ram
-dotnet run --project tools/Redline.Cli -- bot-boss replays/boss-fight.rpl    # gym boss fight; add --level climb for the gate
+dotnet run --project tools/Redline.Cli -- bot-climb replays/climb-ascent.rpl  # camp through Ramjaw to beacon
+dotnet run --project tools/Redline.Cli -- bot-boss replays/boss-fight.rpl --level gym
 dotnet run --project tools/Redline.Cli -- map                                # the climb as ASCII; `map gym` for the gym
 godot --headless --path game -- --verify-replays ../replays                  # same check inside Godot
 godot --headless --path game -- --input-selftest                             # keyboard and gamepad bindings
@@ -214,9 +217,11 @@ intended change to the simulation, rebake the expectations with `redline rebake 
 CI runs the tests and the CLI check on Linux and Windows (the same replays must give the same hashes on both), then
 builds the Godot project, imports it, and runs the in-engine replay check and the input self-test headless.
 
-## Greybox status
+## Measuring input latency
 
-The climb is a one-sitting greybox for play decisions, not the Steam demo. It uses placeholder art, the existing Test Ram rather than Ramjaw, and no air dash, second weapon, narrator or audio. The M0 gym remains the feel lab.
+`--input-selftest` checks synthetic keyboard and controller events through the Godot bindings and verifies that jump, dash and shot start on the first sampled simulation tick. It does **not** measure physical input, display or compositor latency.
+
+For a hardware measurement, record the device, OS, build, display refresh rate, VSync, controller connection and frame rate. Film a switch-contact LED and the player together at ≥240 fps. From rest in camp, press Jump, Dash and Fire separately with cooldowns cleared. Count camera frames from LED onset to the first visible movement or muzzle flash. Convert with `1000 × frames / camera fps` ms, and divide by 16.67 ms for 60 Hz frames. Repeat at varied points in the display cycle (at least 30 trials per button and device); report median, p95 and camera-frame uncertainty separately for keyboard and controller. No hardware result is claimed here.
 
 ## M0 status
 
@@ -237,5 +242,4 @@ The climb is a one-sitting greybox for play decisions, not the Steam demo. It us
 | Exit: testers call the controls tight | Needs playtesters |
 | Exit: title cleared or replaced | Not started (trademark and Steam name search) |
 
-Not in M0 by design: sound (the GDD wants telegraph sounds), real art, the Aseprite pipeline, the air-dash upgrade and
-all other upgrades.
+This remains a prototype, not the Steam demo. Music, narration, air dash and further levels are not included.
