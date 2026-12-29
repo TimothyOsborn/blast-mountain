@@ -27,9 +27,10 @@ public sealed class Boss : Enemy
     public int Vx, Vy, Attacks, ShotsLeft, HopTargetX, LastMove, Invuln;
     private int _floorY;
 
-    public Boss(Spawn s, int room) : base(s, room) { }
+    private readonly bool _ramjaw;
+    public Boss(Spawn s, int room, bool ramjaw = false) : base(s, room) => _ramjaw = ramjaw;
 
-    public override string Name => "Test Ram";
+    public override string Name => _ramjaw ? "Ramjaw" : "Test Ram";
     public override int MaxHp(Tuning t) => t.BossHp;
     public override int ContactDamage => 3;
     public override FxRect Hurtbox => FxRect.FromCenter(X, Y, WidthPx + 6, HeightPx + 6);
@@ -80,7 +81,7 @@ public sealed class Boss : Enemy
         switch (State)
         {
             case Dormant:
-                if (PlayerHere(w, this) && p.X > (w.Level.Rooms[Room].X + 3) * Fx.Tile)
+                if (PlayerHere(w, this) && (_ramjaw ? p.X < 65 * Fx.Tile : p.X > (w.Level.Rooms[Room].X + 3) * Fx.Tile))
                 {
                     State = Intro;
                     Timer = 60;
@@ -100,6 +101,7 @@ public sealed class Boss : Enemy
                     1 => LastMove == RamWindup ? HopWindup : RamWindup,
                     _ => VolleyWindup,
                 };
+                if (_ramjaw && State == VolleyWindup) HopTargetX = p.X;
                 LastMove = State;
                 Timer = t.BossTelegraph;
                 Attacks++;
@@ -141,7 +143,8 @@ public sealed class Boss : Enemy
                 var body = Body;
                 TileCollision.MoveX(w.Level, ref body, Vx);
                 KeepInArena(w, ref body);
-                bool landed = TileCollision.MoveY(w.Level, ref body, Vy) && Vy > 0;
+                // The wreck is a foothold for Piton, not a new charge lane.
+                bool landed = TileCollision.MoveY(w.Level, ref body, Vy, landOnOneWay: !_ramjaw) && Vy > 0;
                 X = body.CenterX;
                 Y = body.CenterY;
                 if (landed)
@@ -161,6 +164,12 @@ public sealed class Boss : Enemy
             case VolleyWindup:
                 if (--Timer > 0) break;
                 State = Volley;
+                if (_ramjaw)
+                {
+                    w.DropCar(HopTargetX);
+                    Rest(t, phase);
+                    break;
+                }
                 ShotsLeft = phase == 3 ? 5 : 3;
                 Timer = 0;
                 break;
@@ -185,6 +194,7 @@ public sealed class Boss : Enemy
                     State = Defeated;
                     Alive = false;
                     w.BossDefeats++;
+                    if (_ramjaw) w.OpenSummit();
                     w.Events |= SimEvents.BossDefeated;
                 }
                 break;

@@ -161,6 +161,7 @@ public partial class WorldView : Node2D
         var w = World;
         long tick = w.Tick;
         DrawTiles();
+        if (w.IsClimb) DrawClimb();
         DrawSigns();
         DrawBelays();
         DrawPickups();
@@ -197,7 +198,8 @@ public partial class WorldView : Node2D
     {
         if (_bakedLevel != World.Level)
         {
-            _tiles = PixelArt.BakeLevel(World.Level);
+            // Live gates, piles and breakable scrap are drawn separately, including on resume.
+            _tiles = PixelArt.BakeLevel(World.IsClimb ? Climb.Build() : World.Level);
             _bakedLevel = World.Level;
         }
         var src = new Rect2(Camera.X, Camera.Y, 640, 360);
@@ -206,11 +208,18 @@ public partial class WorldView : Node2D
 
     private void DrawSigns()
     {
-        var muted = new Color("8a93a3");
         foreach (var (x, y, text) in World.Level.Signs)
         {
-            if (x > Camera.X + 700 || x + text.Length * 4 < Camera.X - 60) continue;
-            PixelArt.DrawText(this, text, new Vector2I(x, y), muted);
+            if (World.IsClimb && y < Climb.BossFloor * 16 && World.Boss?.State != Sim.Boss.Dormant) continue;
+            if (World.Player.DoubleJump && text == "DOUBLE JUMP") continue;
+            int scale = World.IsClimb ? 2 : 1;
+            int width = PixelArt.TextWidth(text, scale);
+            if (x > Camera.X + 640 || x + width < Camera.X || y < Camera.Y || y > Camera.Y + 360) continue;
+            int sx = World.IsClimb ? Math.Min(x, (x / 640 + 1) * 640 - width - 8) : x;
+            int height = 5 * scale + 6;
+            DrawRect(new Rect2(sx - 4, y - 3, width + 7, height), PixelArt.Outline);
+            DrawRect(new Rect2(sx - 4, y - 2, 2, height - 2), PixelArt.Orange);
+            PixelArt.DrawText(this, text, new Vector2I(sx, y), new Color("fff3d6"), scale);
         }
     }
 
@@ -219,6 +228,15 @@ public partial class WorldView : Node2D
         foreach (var p in World.Pickups)
         {
             if (p.Taken) continue;
+            if (p.Kind == SpawnKind.DoubleJump)
+            {
+                int x = p.X >> Fx.Shift, y = p.Y >> Fx.Shift;
+                DrawRect(new Rect2(x - 8, y - 19, 16, 18), PixelArt.Outline);
+                for (int i = -5; i <= 5; i++)
+                    for (int row = 0; row < 2; row++)
+                        DrawRect(new Rect2(x + i, y - 17 + Math.Abs(i) + row * 7, 1, 3), PixelArt.VisorGlint);
+                continue;
+            }
             var tex = p.Kind == SpawnKind.Overclock ? PixelArt.Overclock : PixelArt.CoolantCan;
             DrawTexture(tex, new Vector2((p.X >> Fx.Shift) - 5, (p.Y >> Fx.Shift) - 12));
         }
@@ -230,7 +248,7 @@ public partial class WorldView : Node2D
         {
             var b = World.Belays[i];
             var tex = World.IsBelayLit(i) ? PixelArt.BelayOn : PixelArt.BelayOff;
-            DrawTexture(tex, new Vector2(b.X - 5, b.Y - 34));
+            DrawTexture(tex, new Vector2(b.X - tex.GetWidth() / 2, b.Y - tex.GetHeight()));
         }
     }
 
@@ -259,8 +277,10 @@ public partial class WorldView : Node2D
             : heat.InPerfectWindow(World.Tuning) && tick / 4 % 2 == 0 ? PixelArt.Hazard
             : heat.InRed(World.Tuning) ? PixelArt.Orange
             : PixelArt.SteelLight;
-        int bx = (p.X >> Fx.Shift) + p.AimDir * 8, by = (p.Y >> Fx.Shift) - (p.State == PlayerState.Dash ? 13 : 18);
-        DrawRect(new Rect2(bx, by, 3, 2), glow);
+        var barrel = p.ShootPose > 0
+            ? new Vector2I(21, p.State == PlayerState.Dash ? 19 : 14)
+            : PixelArt.VisorOffset(pose) + new Vector2I(3, 14);
+        DrawRect(new Rect2(x + (facing > 0 ? barrel.X : 22 - barrel.X), y + barrel.Y, 2, 1), glow);
 
         if (_muzzleFlash > 0)
         {
@@ -376,15 +396,15 @@ public partial class BackdropView : Node2D
     public override void _Draw()
     {
         DrawTextureRect(PixelArt.Backdrop, new Rect2(0, 0, 640, 360), false);
-        DrawLayer(PixelArt.FarRidge, 0.12f, 140, 0.03f);
-        DrawLayer(PixelArt.NearRidge, 0.25f, 210, 0.06f);
+        DrawLayer(PixelArt.FarRidge, 0.12f, 78, 0.018f);
+        DrawLayer(PixelArt.NearRidge, 0.25f, 96, 0.035f);
     }
 
     private void DrawLayer(Texture2D tex, float factor, int baseY, float yFactor)
     {
         int w = tex.GetWidth();
         int off = (int)(Camera.X * factor) % w;
-        int y = baseY - (int)(Camera.Y * yFactor) % 120;
+        int y = Math.Max(360 - tex.GetHeight(), baseY - (int)(Camera.Y * yFactor));
         DrawTexture(tex, new Vector2(-off, y));
         DrawTexture(tex, new Vector2(w - off, y));
     }

@@ -32,6 +32,7 @@ public sealed class Replay
     /// <summary>Optional start position (feet, subpixels) overriding the level's start, for focused replays.</summary>
     public FxVec? Start { get; set; }
     public Tuning InitialTuning { get; set; } = new();
+    public bool LegacyVentTiming { get; private set; }
     public List<TuningEvent> TuningEvents { get; } = new();
     public List<InputFrame> Frames { get; } = new();
     public List<string> Comments { get; } = new();
@@ -79,8 +80,9 @@ public sealed class Replay
     public static Replay Parse(string text)
     {
         var inv = CultureInfo.InvariantCulture;
-        var replay = new Replay();
-        var tuning = new Tuning();
+        var replay = new Replay { LegacyVentTiming = true };
+        // Older replays and autosaves predate the longer held-fire warning.
+        var tuning = new Tuning { HeldVentWindow = 0 };
         bool sawHeader = false;
         int lineNo = 0;
         foreach (var raw in text.Split('\n'))
@@ -113,6 +115,7 @@ public sealed class Replay
                         replay.SimHz = int.Parse(parts[1], inv);
                         break;
                     case "tuning":
+                        if (parts[1] == nameof(Tuning.HeldVentWindow)) replay.LegacyVentTiming = false;
                         if (Tuning.TryGetParam(parts[1], out _)) tuning.Set(parts[1], Tuning.ParseValue(parts[2]));
                         break;
                     case "event":
@@ -214,6 +217,34 @@ public sealed class ReplayRecorder
     public ReplayRecorder(string levelId, Tuning initialTuning, FxVec? start = null)
     {
         Replay = new Replay { LevelId = levelId, InitialTuning = initialTuning.Clone(), Start = start };
+    }
+
+    private ReplayRecorder(Replay replay) => Replay = replay;
+
+    // Use the same input history for resume and F6 exports. No partial snapshot of
+    // cooldowns, moving enemies, destructible terrain or midair velocity to drift.
+    public void SaveClimb(string path, World world)
+    {
+        if (!world.IsClimb || Replay.Start != null || Replay.TickCount != world.Tick)
+            throw new InvalidOperationException("Only complete live climbs may be saved.");
+        // A change at TickCount hasn't driven a step yet. Don't replace a
+        // verified slot with a state the player can't reproduce until next tick.
+        if (Replay.TuningEvents.Count > 0 && Replay.TuningEvents[^1].Tick >= world.Tick) return;
+        Replay.Expectations["hash"] = world.ComputeStateHash().ToString("x16");
+        Replay.Save(path + ".tmp");
+        File.Move(path + ".tmp", path, true);
+    }
+
+    public static (World, ReplayRecorder) ResumeClimb(string path)
+    {
+        var replay = Replay.Load(path);
+        if (replay.LevelId != Climb.LevelId || replay.Start != null)
+            throw new InvalidDataException("Not a climb save.");
+        var world = ReplayPlayer.Run(replay);
+        if (!replay.Expectations.TryGetValue("hash", out var hash) || hash != world.ComputeStateHash().ToString("x16"))
+            throw new InvalidDataException("Climb save is damaged or incompatible.");
+        replay.Expectations.Clear();
+        return (world, new ReplayRecorder(replay));
     }
 
     public void RecordTuningChange(long tick, string key, int value) =>

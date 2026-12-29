@@ -47,6 +47,18 @@ public static class Climb
 
         BuildCamp(l, S);
         BuildSpine(l, S);
+        // Alternating short shelves and full-width catch decks. Each bank shifts
+        // the takeoff point; straight-up hopping cannot clear the spine.
+        for (int row = 155; row >= 95; row -= 3)
+        {
+            int bank = (155 - row) / 3 % 4;
+            l.Fill(2, row, 28, row, Tile.Empty);
+            if (bank == 0) Ledge(l, 7, 13, row);
+            else if (bank == 2) Ledge(l, 19, 25, row);
+            else Ledge(l, 2, 28, row);
+        }
+        l.Signs.Add((6 * T, 153 * T, "HOLD SPACE OR A"));
+        l.Signs.Add((18 * T, 130 * T, "DASH ACROSS"));
         BuildJunction(l, S);
         BuildSpur(l, S);
         BuildBoss(l);
@@ -65,13 +77,6 @@ public static class Climb
         l.Fill(2, 138, 37, CampFloor - 1, Tile.Empty);
         l.Fill(2, CampFloor, 37, 159, S);
 
-        // Zig-zag up the left side. Each ledge is a full jump above the last.
-        Ledge(l, 8, 24, 155);
-        Ledge(l, 8, 24, 152);
-        Ledge(l, 8, 24, 149);
-        Ledge(l, 8, 24, 146);
-        Ledge(l, 8, 24, 143);
-        Ledge(l, 8, 26, 140);
         l.Fill(6, 136, 27, 139, Tile.Empty);           // opening into the spine
 
         // Right-hand channel: a longer fall from the spine lands back on the camp floor.
@@ -79,6 +84,7 @@ public static class Climb
         l.Fill(38, 154, 39, CampFloor - 1, Tile.Empty); // way back from the catch
 
         l.Signs.Add((4 * T, 150 * T, "BASE CAMP"));
+        l.Signs.Add((19 * T, 156 * T, "ESC OR START - CONTROLS"));
         l.Signs.Add((8 * T, 136 * T, "SPINE: CLIMB"));
         l.Signs.Add((28 * T, 148 * T, "LONG DROP"));
     }
@@ -89,27 +95,10 @@ public static class Climb
         l.Fill(30, 92, 37, 157, Tile.Empty);           // long-drop channel beside the climb, down to camp
         l.Fill(29, 92, 29, 137, S);                    // lip so the channel is a choice, not a slip
 
-        // Spine low: miss a jump and land on the ledge below. Step right off the lip for the long drop.
-        Ledge(l, 8, 24, 137);
-        Ledge(l, 8, 24, 134);
-        Ledge(l, 8, 24, 131);
-        Ledge(l, 8, 24, 128);
-        Ledge(l, 8, 24, 125);
-        Ledge(l, 8, 24, 122);
-        Ledge(l, 8, 24, 119);
-        Ledge(l, 8, 26, 116);
-        l.Signs.Add((4 * T, 128 * T, "SHORT DROP"));
+        l.Signs.Add((4 * T, 127 * T, "SHORT DROP"));
         l.Signs.Add((30 * T, 120 * T, "LONG DROP"));
 
-        // Spine high: same rhythm, then a short wall-jump into the junction.
-        Ledge(l, 8, 24, 113);
-        Ledge(l, 8, 24, 110);
-        Ledge(l, 8, 24, 107);
-        Ledge(l, 8, 18, 104);
         l.Fill(26, 96, 27, 103, S);                    // optional wall beside the climb
-        Ledge(l, 8, 22, 101);
-        Ledge(l, 8, 22, 98);
-        Ledge(l, 8, 22, 95);
         Ledge(l, 8, 18, 92);
         l.Fill(6, 89, 22, 91, Tile.Empty);             // opening into the junction
         l.Signs.Add((4 * T, 100 * T, "WALL JUMP"));
@@ -128,7 +117,9 @@ public static class Climb
         l.Fill(30, 88, 41, 88, Tile.OneWay);           // bridge over the drop, landing visible
         l.Fill(38, 85, 41, 90, Tile.Empty);            // door to the spur
         l.Signs.Add((4 * T, 86 * T, "JUNCTION BELAY"));
-        l.Signs.Add((22 * T, 86 * T, "SPUR ->"));
+        l.Spawns.Add(new Spawn(SpawnKind.DoubleJump, 21 * T, JunctionFloor * T));
+        l.Signs.Add((19 * T, 87 * T, "DOUBLE JUMP"));
+        l.Signs.Add((26 * T, 85 * T, "SPUR ->"));
         l.Signs.Add((30 * T, 80 * T, "LONG DROP"));
     }
 
@@ -156,12 +147,12 @@ public static class Climb
         l.Fill(52, 62, 62, 62, Tile.OneWay);
         l.Fill(44, 59, 54, 59, Tile.OneWay);
         l.Fill(52, 56, 62, 56, Tile.OneWay);
-        l.Fill(60, 53, 71, 53, S);                     // near side of the dash gap
+        l.Fill(60, 53, 69, 53, S);                     // near side of the dash gap
         l.Fill(72, 47, 76, 90, Tile.Empty);            // hole through precision and the mouth
         l.Fill(76, 53, 79, 53, S);                     // landing, visible before the jump
-        l.Fill(68, 45, 78, 52, Tile.Empty);            // up into combat, above the landing
+        l.Fill(75, 45, 78, 52, Tile.Empty);            // up into combat, above the landing
         l.Fill(76, 50, 78, 50, Tile.OneWay);
-        l.Fill(74, 47, 78, 47, Tile.OneWay);
+        l.Fill(75, 47, 78, 47, Tile.OneWay);
         l.Spawns.Add(new Spawn(SpawnKind.Overclock, 56 * T, 56 * T));
         l.Signs.Add((42 * T, 50 * T, "PRECISION"));
         l.Signs.Add((50 * T, 53 * T, "OVERCLOCK"));
@@ -173,7 +164,7 @@ public static class Climb
         l.Fill(77, CombatFloor, 78, 44, S);            // stand past the hole
         l.Fill(72, 23, 77, 44, Tile.Empty);            // hole through the combat floor
         l.Fill(72, 44, 77, 44, Tile.OneWay);           // last step onto the combat floor
-        l.Fill(62, CombatFloor - 1, 64, CombatFloor - 1, S);
+
         l.Fill(66, 39, 71, 39, Tile.OneWay);
         l.Fill(66, 36, 71, 36, Tile.OneWay);
         l.Fill(66, 33, 71, 33, Tile.OneWay);
@@ -183,12 +174,12 @@ public static class Climb
         l.Fill(64, 23, 77, 23, Tile.Empty);            // headroom above the top combat ledge
         l.Fill(77, 40, 78, 40, Tile.OneWay);           // recovery ledge past the hole
         l.Spawns.Add(new Spawn(SpawnKind.Walker, 50 * T, CombatFloor * T, -1, 44 * T, 58 * T));
-        l.Spawns.Add(new Spawn(SpawnKind.Turret, 63 * T + 8, (CombatFloor - 1) * T, -1));
-        l.Spawns.Add(new Spawn(SpawnKind.Flyer, 68 * T, 36 * T, 1, 64 * T, 71 * T));
+        l.Spawns.Add(new Spawn(SpawnKind.Turret, 59 * T + 8, CombatFloor * T, -1));
+        l.Spawns.Add(new Spawn(SpawnKind.Flyer, 53 * T, 39 * T, 1, 48 * T, 60 * T));
         l.Spawns.Add(new Spawn(SpawnKind.Coolant, 46 * T, CombatFloor * T));
         l.Signs.Add((42 * T, 32 * T, "COMBAT"));
         l.Signs.Add((44 * T, 38 * T, "COOLANT: C"));
-        l.Signs.Add((66 * T, 36 * T, "EDGE DROP"));
+        l.Signs.Add((72 * T, 37 * T, "AIRLOCK"));
     }
 
     private static void BuildBoss(Level l)
@@ -200,8 +191,9 @@ public static class Climb
         l.Fill(72, 21, 76, 21, Tile.OneWay);           // last step onto the boss floor
         l.Fill(72, 24, 76, 24, Tile.OneWay);
         l.Spawns.Add(new Spawn(SpawnKind.Boss, 54 * T, BossFloor * T, -1));
-        l.Signs.Add((46 * T, 14 * T, "BOSS GATE"));
-        l.Signs.Add((52 * T, 12 * T, "TEST RAM"));
+        l.Signs.Add((65 * T, 15 * T, "< ENGAGE"));
+        l.Signs.Add((51 * T, 9 * T, "HOLD J/X   VENT U/Y"));
+        l.Signs.Add((51 * T, 6 * T, "RAMJAW"));
     }
 
     private static void BuildFallColumn(Level l)
@@ -217,7 +209,8 @@ public static class Climb
         l.Fill(40, 154, 41, CampFloor - 1, Tile.Empty);
         l.Fill(77, 154, 78, CampFloor - 1, Tile.Empty);
         l.Signs.Add((44 * T, 150 * T, "CATCH: BACK TO CAMP"));
-        l.Signs.Add((60 * T, 110 * T, "COSTLY PITCH"));
+        for (int y = 96; y <= 144; y += 12)
+            l.Signs.Add((64 * T, y * T, $"CATCH {CampFloor - y}M"));
     }
 
     private static void Ledge(Level l, int x0, int x1, int row) => l.Fill(x0, row, x1, row, Tile.OneWay);

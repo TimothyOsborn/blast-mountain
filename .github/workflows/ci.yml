@@ -60,6 +60,11 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: "10.0.x"
+      - name: Check pixel sheet grids, alpha and master palette
+        run: |
+          python3 -m venv "$RUNNER_TEMP/pixel-lint"
+          "$RUNNER_TEMP/pixel-lint/bin/python" -m pip install Pillow==13.0.0
+          "$RUNNER_TEMP/pixel-lint/bin/python" tools/sprites.py lint
       - name: Cache Godot
         id: cache-godot
         uses: actions/cache@v4

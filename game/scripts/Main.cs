@@ -38,7 +38,7 @@ public partial class Main : Node
         ("BASE CAMP", null),
         ("JUNCTION", FxVec.FromPx(8 * 16, Climb.JunctionFloor * 16)),
         ("PRECISION", FxVec.FromPx(57 * 16, 56 * 16)),
-        ("COMBAT", FxVec.FromPx(46 * 16, Climb.CombatFloor * 16)),
+        ("COMBAT", FxVec.FromPx(68 * 16, Climb.CombatFloor * 16)),
         ("BOSS GATE", FxVec.FromPx(68 * 16, Climb.BossFloor * 16)),
         ("CATCH", FxVec.FromPx(50 * 16, Climb.CampFloor * 16)),
     };
@@ -87,6 +87,9 @@ public partial class Main : Node
     private string _replayDir = "user://replays";
     private string? _lastSavedReplay;
 
+    private bool _saveLive;
+    private string _slot = "";
+    private readonly SoundBank _sounds = new();
     private const string UserTuningPath = "user://tuning.cfg";
 
     public override void _Ready()
@@ -120,15 +123,18 @@ public partial class Main : Node
         if (levelArg == Gym.LevelId) { _levelId = Gym.LevelId; _roomStarts = GymStarts; }
         if (int.TryParse(ArgValue(args, "--room"), out int room)) _roomStart = Math.Clamp(room, 0, _roomStarts.Length - 1);
 
+        _slot = ResolvePath("user://climb-v1.rpl");
+        _saveLive = _levelId == Climb.LevelId && !args.Contains("--room") &&
+            !args.Contains("--play-replay") && !args.Contains("--tuning") && !args.Contains("--default-tuning");
         if (!args.Contains("--default-tuning") && Godot.FileAccess.FileExists(UserTuningPath))
             LoadTuningFile(ProjectSettings.GlobalizePath(UserTuningPath), _baseTuning);
         string? tuningFile = ArgValue(args, "--tuning");
         if (tuningFile != null) LoadTuningFile(ResolvePath(tuningFile), _baseTuning);
 
         BuildScene();
-        if (args.Contains("--no-overlay")) _overlay.ShowDetails = false;
+        _sounds.Build(this);
         _fpsLog = args.Contains("--fps-log");
-        StartLive();
+        StartLive(resume: _saveLive);
 
         string? play = ArgValue(args, "--play-replay");
         if (play != null)
@@ -201,8 +207,23 @@ public partial class Main : Node
 
     // ------------------------------------------------------------------ run control
 
-    private void StartLive()
+    public override void _ExitTree() => Autosave();
+
+    private void Autosave()
     {
+        if (!_saveLive || _mode != RunMode.Live || _recorder == null || _world.Tick == 0) return;
+        try { _recorder.SaveClimb(_slot, _world); }
+        catch (Exception ex)
+        {
+            _saveLive = false;
+            GD.PushWarning(ex.Message);
+            _hud.Toast("SAVE FAILED");
+        }
+    }
+
+    private void StartLive(bool resume = false)
+    {
+        _hud.Paused = false;
         _mode = RunMode.Live;
         _player = null;
         _playingReplay = null;
@@ -212,9 +233,33 @@ public partial class Main : Node
         _world = new World(level, _baseTuning.Clone());
         _recorder = new ReplayRecorder(level.Id, _world.Tuning, start);
         _recorder.Replay.Comments.Add($"Recorded live in Redline Apex on {DateTime.Now:yyyy-MM-dd HH:mm}");
+        string toast = _world.IsClimb ? "" : _roomStarts[_roomStart].Name;
+        if (resume && File.Exists(_slot))
+        {
+            try
+            {
+                (_world, _recorder) = ReplayRecorder.ResumeClimb(_slot);
+                if (_recorder.Replay.LegacyVentTiming && _baseTuning.HeldVentWindow != 0)
+                {
+                    _world.Tuning.HeldVentWindow = _baseTuning.HeldVentWindow;
+                    _recorder.RecordTuningChange(_world.Tick, nameof(Tuning.HeldVentWindow), _world.Tuning.HeldVentWindow);
+                }
+                // Don't spend the player's remaining airtime or telegraph while
+                // the window is still appearing. A safe idle camp needs no prompt.
+                _hud.Paused = _world.Room != 0 || !_world.Player.Grounded;
+                toast = "CLIMB RESUMED";
+            }
+            catch (Exception ex)
+            {
+                GD.PushWarning(ex.Message);
+                _saveLive = false;
+                toast = "SAVE INCOMPATIBLE - PRACTICE";
+            }
+        }
         AttachWorld();
         _hud.Tag = "";
-        _hud.Toast(_roomStarts[_roomStart].Name);
+        _hud.Practice = !_saveLive && _world.IsClimb;
+        _hud.Toast(toast, toast.Length == 0 ? 0 : 120);
         _tuningPanel.Refresh(_world.Tuning);
         _tuningPanel.SetEditable(true);
     }
@@ -232,6 +277,7 @@ public partial class Main : Node
             _playbackDone = false;
             _recorder = null;
             AttachWorld();
+            _hud.Practice = false;
             string name = Path.GetFileNameWithoutExtension(path);
             _hud.Tag = "REPLAY " + name.ToUpperInvariant();
             _hud.Toast(name.ToUpperInvariant().Replace('-', ' '), 90);
@@ -255,6 +301,7 @@ public partial class Main : Node
         _lastRoom = _world.Room;
         _camera = CameraTarget();
         _cameraBlend = 0;
+        PresentFrame();
     }
 
     // ------------------------------------------------------------------ frame loop
@@ -262,8 +309,24 @@ public partial class Main : Node
     private double _fpsLogClock;
     private bool _fpsLog;
 
+    public override void _Notification(int what)
+    {
+        if (what != NotificationApplicationFocusOut || _hud == null || _mode != RunMode.Live || _hud.Paused) return;
+        _hud.Paused = true;
+        Autosave();
+        _hud.QueueRedraw();
+    }
+
     public override void _Process(double delta)
     {
+        if (Input.IsActionJustPressed(GameInput.Pause))
+        {
+            _hud.Paused = !_hud.Paused;
+            if (_hud.Paused) Autosave();
+            _hud.QueueRedraw();
+        }
+        if (_hud.Paused && !Input.IsActionJustPressed(GameInput.NextRoom) && !Input.IsActionJustPressed(GameInput.Restart))
+            return;
         HandleDebugKeys();
         if (_fpsLog && (_fpsLogClock += delta) >= 2)
         {
@@ -296,9 +359,15 @@ public partial class Main : Node
                 break;
             }
             OnTick();
+            if (_hud.Paused) { _accumulator = 0; break; }
         }
 
         UpdateCamera();
+        PresentFrame();
+    }
+
+    private void PresentFrame()
+    {
         _view.Camera = _camera;
         _view.Position = -_camera;
         _backdrop.Camera = _camera;
@@ -311,12 +380,17 @@ public partial class Main : Node
 
     private void OnTick()
     {
+        _sounds.OnTick(_world);
+        if (_saveLive && _world.Tick % 120 == 0) Autosave();
         _view.OnTick();
         _hud.OnTick();
         var e = _world.Events;
         if ((e & SimEvents.RoomChanged) != 0 || _world.Room != _lastRoom)
         {
-            if (_lastRoom >= 0)
+            if (_world.IsClimb && _lastRoom >= 0 && ((_world.Events & SimEvents.Respawned) != 0 ||
+                _world.Level.Rooms[_lastRoom].X == _world.Level.Rooms[_world.Room].X))
+                _cameraBlend = 0;
+            else if (_lastRoom >= 0)
             {
                 _cameraFrom = _camera;
                 _cameraBlend = CameraBlendTicks;
@@ -324,10 +398,18 @@ public partial class Main : Node
             _lastRoom = _world.Room;
         }
         else if (_cameraBlend > 0) _cameraBlend--;
-        if ((e & SimEvents.BossAwake) != 0) _hud.Toast("TEST RAM", 100);
-        if ((e & SimEvents.BossDefeated) != 0) _hud.Toast("BOSS DOWN", 180);
+        if ((e & SimEvents.BossAwake) != 0) _hud.Toast(_world.Boss!.Name.ToUpperInvariant(), 80);
+        if ((e & SimEvents.PlayerDied) != 0) _hud.Toast("FELL IN BATTLE - RETURNING TO BELAY", 65);
+        if ((e & SimEvents.PickupTaken) != 0 && _world.Player.DoubleJump && _world.Room is 3 or 7)
+            _hud.Toast("DOUBLE JUMP - PRESS JUMP AGAIN");
+        if ((e & SimEvents.BossDefeated) != 0) _hud.Toast(_world.IsClimb ? "RAMJAW DOWN - PLOW CHARGE UNLOCKED" : "BOSS DOWN", 140);
         if ((e & SimEvents.Belay) != 0 && _world.Tick > 2) _hud.Toast("BELAY SET", 60);
         if ((e & SimEvents.BelayLost) != 0) _hud.Toast("BELAY LOST", 50);
+        if ((e & SimEvents.Respawned) != 0 && _world.IsClimb)
+        {
+            _hud.Toast(_world.Room == 7 ? "RETRY - MOVE LEFT TO ENGAGE" : "BACK AT " + _world.Level.Rooms[_world.Room].Name.ToUpperInvariant(), 105);
+            if (_hud.Practice && _world.Room == 6) _hud.Paused = true;
+        }
         if ((e & SimEvents.PlayerDied) != 0)
             GD.Print($"[event] t={_world.Tick / (double)World.SimHz:0.00}s died at x={_world.Player.X >> Fx.Shift} y={_world.Player.Y >> Fx.Shift}");
     }
@@ -344,6 +426,21 @@ public partial class Main : Node
             int rx = r.X * Fx.TilePx, ry = r.Y * Fx.TilePx, rw = r.W * Fx.TilePx, rh = r.H * Fx.TilePx;
             x = rw <= ViewW ? rx + (rw - ViewW) / 2 : Math.Clamp(x, rx, rx + rw - ViewW);
             y = rh <= ViewH ? ry + (rh - ViewH) / 2 : Math.Clamp(y, ry, ry + rh - ViewH);
+            if (_world.IsClimb)
+            {
+                // Preview the next ledge before the feet cross a vertical seam.
+                // Use the same blend on either side so a missed jump can't
+                // restart a full-screen pan. Keep the combat floor in frame.
+                int feet = p.Y >> Fx.Shift;
+                const int above = 56, below = 112;
+                int seam = feet - ry <= below ? ry : ry + rh;
+                if (seam > 0 && seam < Climb.Height * Fx.TilePx &&
+                    feet >= seam - above && feet <= seam + below)
+                {
+                    float t = (feet - seam + above) / (float)(above + below);
+                    y = seam - ViewH + (int)Math.Round(ViewH * t * t * (3 - 2 * t));
+                }
+            }
         }
         return new Vector2I(x, y);
     }
@@ -407,12 +504,17 @@ public partial class Main : Node
         if (Input.IsActionJustPressed(GameInput.ToggleHitboxes)) _view.ShowHitboxes = !_view.ShowHitboxes;
         if (Input.IsActionJustPressed(GameInput.Restart))
         {
+            Autosave();
+            _saveLive = false;
             _playlist.Clear();
             StartLive();
+            _hud.Toast("PRACTICE - NO AUTOSAVE");
         }
         if (Input.IsActionJustPressed(GameInput.NextRoom))
         {
             _playlist.Clear();
+            Autosave();
+            _saveLive = false;
             _roomStart = (_roomStart + 1) % _roomStarts.Length;
             StartLive();
         }
@@ -421,7 +523,7 @@ public partial class Main : Node
         {
             var path = _lastSavedReplay ?? NewestReplay();
             _playlist.Clear();
-            if (path != null) StartPlayback(path);
+            if (path != null) { Autosave(); StartPlayback(path); }
             else _overlay.ShowBanner("No saved replay yet (F6 saves)", new Color(1, 1, 1), 1.5);
         }
     }

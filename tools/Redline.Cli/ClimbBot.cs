@@ -9,13 +9,13 @@ public sealed class ClimbBot
     // Feet positions in pixels, in climb order. The last point is the boss-gate belay.
     private static readonly (int X, int Y)[] Route =
     {
-        (16 * 16, 155 * 16), (16 * 16, 152 * 16), (16 * 16, 149 * 16), (16 * 16, 146 * 16),
-        (16 * 16, 143 * 16), (16 * 16, 140 * 16),
-        (16 * 16, 137 * 16), (16 * 16, 134 * 16), (16 * 16, 131 * 16), (16 * 16, 128 * 16),
-        (16 * 16, 125 * 16), (16 * 16, 122 * 16), (16 * 16, 119 * 16), (16 * 16, 116 * 16),
-        (16 * 16, 113 * 16), (16 * 16, 110 * 16), (16 * 16, 107 * 16), (14 * 16, 104 * 16),
-        (14 * 16, 101 * 16), (14 * 16, 98 * 16), (14 * 16, 95 * 16),
-        (14 * 16, 92 * 16), (22 * 16, Climb.JunctionFloor * 16), (8 * 16, Climb.JunctionFloor * 16),
+        (12 * 16, 155 * 16), (13 * 16, 152 * 16), (20 * 16, 149 * 16), (20 * 16, 146 * 16),
+        (12 * 16, 143 * 16), (13 * 16, 140 * 16),
+        (20 * 16, 137 * 16), (20 * 16, 134 * 16), (12 * 16, 131 * 16), (13 * 16, 128 * 16),
+        (20 * 16, 125 * 16), (20 * 16, 122 * 16), (12 * 16, 119 * 16), (13 * 16, 116 * 16),
+        (20 * 16, 113 * 16), (20 * 16, 110 * 16), (12 * 16, 107 * 16), (13 * 16, 104 * 16),
+        (20 * 16, 101 * 16), (20 * 16, 98 * 16), (12 * 16, 95 * 16),
+        (14 * 16, 92 * 16), (8 * 16, Climb.JunctionFloor * 16),
         (34 * 16, 88 * 16), (48 * 16, Climb.JunctionFloor * 16),
         (49 * 16, 88 * 16), (57 * 16, 86 * 16), (49 * 16, 83 * 16), (57 * 16, 80 * 16),
         (49 * 16, 77 * 16), (57 * 16, 74 * 16), (49 * 16, 71 * 16),
@@ -39,8 +39,19 @@ public sealed class ClimbBot
     {
         var p = w.Player;
         if (p.Dead) return InputFrame.Idle;
-        if (w.Boss is { } boss && p.Grounded && p.Y <= Climb.BossFloor * Fx.Tile + Fx.Px(2) && p.X > 46 * Fx.Tile
-            && boss.State != Boss.Defeated)
+        if (w.BossDefeats > 0)
+        {
+            if (p.Y > 14 * Fx.Tile)
+            {
+                if (p.Grounded && Math.Abs(p.X - 56 * Fx.Tile) > Fx.Px(3))
+                    return new(p.X < 56 * Fx.Tile ? Buttons.Right : Buttons.Left);
+                return new(!p.Grounded && !p.AirJumpUsed && p.Vy >= 0 && p.Prev.HasFlag(Buttons.Jump)
+                    ? Buttons.None : Buttons.Jump);
+            }
+            if (!p.Grounded) return InputFrame.Idle;
+            return new(w.ScrapBroken ? Buttons.Left : Buttons.Left | Buttons.WeaponNext | Buttons.Shoot);
+        }
+        if (FightingBoss || p.Grounded && p.Y == Climb.BossFloor * Fx.Tile && p.X <= 68 * Fx.Tile)
         {
             FightingBoss = true;
             return _boss.Next(w);
@@ -93,46 +104,24 @@ public sealed class ClimbBot
         if (p.Grounded && x >= 76 * 16 && y <= 53 * 16 + 2 && y >= 52 * 16)
             b &= ~(Buttons.Dash | Buttons.Right);
 
-        // Shoot anything in the combat room that is ahead.
-        if (w.Room == 6)
+        if (w.WavesLocked)
         {
-            foreach (var e in w.Enemies)
-            {
-                if (!e.Alive || e.Room != 6) continue;
-                if (Math.Abs((e.X >> Fx.Shift) - x) < 140 && Math.Abs((e.Y >> Fx.Shift) - y) < 28)
-                {
-                    b |= Buttons.Shoot;
-                    if ((e.X > p.X) != (dx > 0) && Math.Abs(dx) <= 3)
-                        b |= e.X > p.X ? Buttons.Right : Buttons.Left;
-                }
-            }
-            if (w.Arsenal.Heat.WouldOverheat(w.Tuning) || w.Arsenal.Heat.InPerfectWindow(w.Tuning))
-                b |= Buttons.Vent;
+            b = x > 63 * 16 || p.Facing > 0 ? Buttons.Left : Buttons.None;
+            if (w.Wave == 2 && (!p.Grounded || !p.Prev.HasFlag(Buttons.Jump))) b |= Buttons.Jump;
+            if (w.Arsenal.Heat.WouldOverheat(w.Tuning)) b |= Buttons.Vent;
+            else if (x <= 67 * 16 && (w.Wave == 1 || y < 42 * 16 - 20)) b |= Buttons.Shoot;
+            return new(b);
         }
 
         // Under the junction hole: step onto the row-92 ledge, jump through, then land on the right lip.
-        if (w.Room == 2 && y >= 92 * 16 - 2 && y <= 95 * 16 + 2 && x < 22 * 16)
+        if (_goal == 22 && y >= 92 * 16 - 2)
         {
-            b = Buttons.None;
-            if (y > 92 * 16 + 2)
-            {
-                if (x < 13 * 16) b |= Buttons.Right;
-                else if (x > 15 * 16) b |= Buttons.Left;
-                else if (p.Grounded && (p.Prev & Buttons.Jump) == 0) { b |= Buttons.Jump; _jumpHold = 20; }
-                else if (_jumpHold > 0 || !p.Grounded) { if (_jumpHold > 0) _jumpHold--; b |= Buttons.Jump; }
-            }
-            else if (p.Grounded)
-            {
-                if (x < 14 * 16) b |= Buttons.Right;
-                else { b |= Buttons.Jump | Buttons.Right; _jumpHold = 16; }
-            }
-            else b |= Buttons.Right | Buttons.Jump;
+            b = p.Grounded && p.Prev.HasFlag(Buttons.Jump) ? Buttons.None : Buttons.Left | Buttons.Jump | Buttons.Dash;
         }
-        if (y < 92 * 16 && y > 88 * 16 && x < 19 * 16 && _goal <= 22)
+        if (_goal == 23 && x < 19 * 16)
         {
-            b &= ~Buttons.Left;
-            b |= Buttons.Right;
-            if (!p.Grounded) b |= Buttons.Jump;
+            b = Buttons.Right;
+            if (!p.Grounded || x >= 9 * 16) b |= Buttons.Dash | Buttons.Jump;
         }
 
         return new InputFrame(b);

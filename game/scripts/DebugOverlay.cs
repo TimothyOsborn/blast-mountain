@@ -56,7 +56,7 @@ public partial class DebugOverlay : Control
         _help.OffsetBottom = -6;
     }
 
-    public bool ShowDetails { get; set; } = true;
+    public bool ShowDetails { get; set; }
 
     public void ShowBanner(string text, Color color, double seconds = 1.8)
     {
